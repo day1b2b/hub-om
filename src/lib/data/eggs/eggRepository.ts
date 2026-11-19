@@ -38,6 +38,8 @@ export interface EggReturnResult {
 export interface EggRepository {
   listDevices(): Promise<EggDeviceSummary[]>;
   listRentals(options?: { fromDate?: string }): Promise<EggRentalRecord[]>;
+  /** 삭제(예약 취소)되지 않은 대여 한 건. 반납·취소 권한 확인에 쓴다 */
+  getRental(rentalId: string): Promise<EggRentalRecord | null>;
   createRental(input: EggRentalInput, actorEmail: string): Promise<EggRentalRecord>;
   /**
    * 반납 처리. 에그가 돌아왔다면 같은 에그로 이보다 먼저(시작일 같거나 이전) 시작한 대여도 이미 돌아온 것이므로,
@@ -59,6 +61,10 @@ export class EmptyEggRepository implements EggRepository {
 
   async listRentals(): Promise<EggRentalRecord[]> {
     return [];
+  }
+
+  async getRental(): Promise<EggRentalRecord | null> {
+    return null;
   }
 
   async createRental(): Promise<EggRentalRecord> {

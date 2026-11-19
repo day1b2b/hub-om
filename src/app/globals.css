@@ -17780,3 +17780,19 @@ details.detail-section > summary::-webkit-details-marker {
 .course-invoice-synced--stale {
   color: var(--red, #c0392b);
 }
+
+/* 본인·관리자가 아닐 때 반납·취소 버튼: 보이되 잠긴 모양. 클릭하면 안내 문구가 뜬다 */
+.assign-save-btn.egg-action-locked,
+.assign-save-btn.egg-action-locked:hover {
+  background: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.assign-cancel-btn.egg-action-locked,
+.assign-cancel-btn.egg-action-locked:hover {
+  background: var(--soft, #f3f4f6);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: not-allowed;
+}

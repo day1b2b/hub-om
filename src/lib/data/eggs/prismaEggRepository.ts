@@ -60,6 +60,7 @@ interface RentalRow {
   actualUseNote: string | null;
   note: string | null;
   returnedAt: Date | null;
+  createdBy: string | null;
 }
 
 function mapDevice(row: DeviceRow): EggDeviceSummary {
@@ -96,7 +97,8 @@ function mapRental(row: RentalRow): EggRentalRecord {
     actualUseNote: row.actualUseNote,
     note: row.note,
     returned: Boolean(row.returnedAt),
-    returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null
+    returnedAt: row.returnedAt ? row.returnedAt.toISOString() : null,
+    createdBy: row.createdBy
   };
 }
 
@@ -139,7 +141,8 @@ const RENTAL_SELECT = {
   returnDueDate: true,
   actualUseNote: true,
   note: true,
-  returnedAt: true
+  returnedAt: true,
+  createdBy: true
 } as const;
 
 export class PrismaEggRepository implements EggRepository {
@@ -165,6 +168,12 @@ export class PrismaEggRepository implements EggRepository {
       select: RENTAL_SELECT
     });
     return rows.map(mapRental);
+  }
+
+  async getRental(rentalId: string): Promise<EggRentalRecord | null> {
+    const prisma = getPrismaClient();
+    const row = await prisma.eggRental.findFirst({ where: { id: rentalId, deletedAt: null }, select: RENTAL_SELECT });
+    return row ? mapRental(row) : null;
   }
 
   async createRental(input: EggRentalInput, actorEmail: string): Promise<EggRentalRecord> {

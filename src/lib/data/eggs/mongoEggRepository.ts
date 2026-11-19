@@ -30,7 +30,8 @@ const rental = (row: MongoRow): EggRentalRecord => ({
   borrowerEmail: row.borrowerEmail as string | null, courseName: row.courseName as string,
   startDate: dateKey(row.startDate), returnDueDate: dateKey(row.returnDueDate),
   actualUseNote: row.actualUseNote as string | null, note: row.note as string | null,
-  returned: row.returnedAt instanceof Date, returnedAt: optionalIso(row.returnedAt)
+  returned: row.returnedAt instanceof Date, returnedAt: optionalIso(row.returnedAt),
+  createdBy: (row.createdBy as string | null | undefined) ?? null
 });
 const guide = (row: MongoRow): EggGuideContent => ({
   part: row.part as EggPart, content: row.content as string, updatedAt: (row.updatedAt as Date).toISOString(), updatedBy: row.updatedBy as string | null
@@ -98,6 +99,12 @@ export class MongoEggRepository implements EggRepository {
     return this.read(async session => (await this.store.scan("EggRental", {
       deletedAt: null, ...(isValidDate(fromDate) ? { returnDueDate: { $gte: dateColumn(fromDate) } } : {})
     }, session)).map(rental).sort(byStart));
+  }
+  async getRental(rentalId: string) {
+    return this.read(async session => {
+      const row = await this.store.one("EggRental", { _id: rentalId }, session);
+      return row && !row.deletedAt ? rental(row) : null;
+    });
   }
   async createRental(input: EggRentalInput, actorEmail: string) {
     if (!isValidDate(input.startDate) || !isValidDate(input.returnDueDate)) throw new Error("대여 시작일과 반납 예정일은 YYYY-MM-DD 형식이어야 합니다.");

@@ -44,6 +44,8 @@ export interface EggRentalRecord {
   note: string | null;
   returned: boolean;
   returnedAt: string | null;
+  /** 예약을 등록한 사람의 이메일. 대리 예약이면 대여자와 다를 수 있다 */
+  createdBy?: string | null;
 }
 
 export interface EggRentalInput {

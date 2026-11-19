@@ -19,6 +19,7 @@ import { EggGuidePanel } from "./EggGuidePanel";
 import { EggOpenRentals } from "./EggOpenRentals";
 import { EggSearchSection, type EggReserveRequest } from "./EggSearchSection";
 import { EggToast } from "./EggToast";
+import { EggViewerProvider } from "./EggViewerContext";
 
 interface EggRentalBoardProps {
   devices: EggDeviceSummary[];
@@ -28,6 +29,7 @@ interface EggRentalBoardProps {
   initialPart: EggPart;
   initialDeviceId: string | null;
   currentUserName: string;
+  currentUserEmail: string;
   isAdmin: boolean;
   loadFailed: boolean;
 }
@@ -48,6 +50,7 @@ export function EggRentalBoard({
   initialPart,
   initialDeviceId,
   currentUserName,
+  currentUserEmail,
   isAdmin,
   loadFailed
 }: EggRentalBoardProps) {
@@ -89,6 +92,12 @@ export function EggRentalBoard({
   function resetFeedback() {
     setMessage(null);
     setError(null);
+  }
+
+  /** 권한 없는 반납·취소 버튼을 눌렀을 때 안내 문구를 보여준다 */
+  function notifyDenied(text: string) {
+    setMessage(null);
+    setError(text);
   }
 
   function changePart(next: EggPart) {
@@ -139,7 +148,7 @@ export function EggRentalBoard({
     return true;
   }
 
-  return (
+  const page = (
     <main className="dashboard-shell">
       <AppSidebar label="에그 대여" teamScope="both" />
       <section className="content egg-page">
@@ -247,6 +256,8 @@ export function EggRentalBoard({
       </section>
     </main>
   );
+
+  return <EggViewerProvider value={{ email: currentUserEmail, isAdmin, notifyDenied }}>{page}</EggViewerProvider>;
 }
 
 export type EggRunAction = (
