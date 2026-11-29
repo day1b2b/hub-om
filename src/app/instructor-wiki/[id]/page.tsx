@@ -95,7 +95,7 @@ async function renderInstructorWikiDetailPage(params: InstructorWikiDetailPagePr
   // 투입현황은 '운영현황 출신(operationBacked)'만 보인다 — 코치 투입현황과 동일(운영현황=정본).
   // OM이 운영현황에서 강사를 골라 저장한 회차(manual-session)만 남기고, instructorsText 자유표기만 있던 회차는 뺀다.
   // 앵커는 노션 강사(InstructorNote.id). 노션에 없는 강사(이름 주소)는 앵커가 없어 거르지 않는다(현행 유지).
-  // 레포 미등록(백필 전/컬렉션 없음)이면 getDataRepositoryOverride가 throw → catch로 필터 생략(전체 표시, 안전).
+  // 강사 투입 읽기는 코치 공개 런타임에 항상 주입돼 있어 라이브 Mongo를 읽거나(prep·백필 후), 준비 전엔 빈 []로 degrade된다(→ 투입현황 빈칸).
   const engagementAnchorId = noteByNo?.id ?? null;
   if (engagementAnchorId) {
     try {
@@ -108,7 +108,7 @@ async function renderInstructorWikiDetailPage(params: InstructorWikiDetailPagePr
       );
       entry = restrictEntryToBackedSessions(entry, backedSessionIds);
     } catch {
-      // 강사 투입 읽기 미연결 → 필터 생략(전체 표시). 백필 후 재방문 시 반영된다.
+      // 예기치 못한 읽기 오류 → 필터 생략(전체 표시). 정상 경로(prep 전)는 throw 없이 빈 []로 degrade된다.
     }
   }
 
