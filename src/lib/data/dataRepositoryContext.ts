@@ -29,6 +29,7 @@ import type { CoachManagerMyPageRepository } from "./coachManagerMyPageRepositor
 import type { CoachContentRepository } from "./coachContentRepository";
 import type { CoachEvaluationRepository } from "./coachEvaluationRepository";
 import type { CoachRepository } from "./coachRepository";
+import type { InstructorEngagementRepository } from "./instructorEngagementRepository";
 import type { CoachNotionSyncRepository, CoachNotionSource } from "./coachNotionSyncRepository";
 import type { CoachSyncLogRepository } from "./coachSyncLogRepository";
 import type { CoachSheetSyncRepository, CoachSheetSource } from "./coachSheetSyncRepository";
@@ -50,6 +51,7 @@ import type { ImportRepository } from "./importRepository";
 import type { ImportStagingRepository } from "./importStagingWriter";
 import type { CoachOperationMatchRepository } from "./coachOperationMatchRepository";
 import type { SessionCoachSyncRepository } from "./sessionCoachSyncRepository";
+import type { SessionInstructorSyncRepository } from "./sessionInstructorSyncRepository";
 import type { CoachArchiveServiceBackfillRepository } from "./coachArchiveServiceBackfillRepository";
 import type { DuplicateCompanyMergeRepository } from "./duplicateCompanyMergeRepository";
 import type { InstructorNoteImportRepository } from "./instructorNoteImportRepository";
@@ -121,6 +123,7 @@ export interface DataRepositories {
   coachContent: CoachContentRepository;
   coachEvaluation: CoachEvaluationRepository;
   coach: CoachRepository;
+  instructorEngagement: InstructorEngagementRepository;
   coachNotionSync: CoachNotionSyncRepository;
   coachNotionSource: CoachNotionSource;
   coachSyncLog: CoachSyncLogRepository;
@@ -139,6 +142,7 @@ export interface DataRepositories {
   coachPrivateAccessLog: CoachPrivateAccessLogRepository;
   coachOperationMatch: CoachOperationMatchRepository;
   sessionCoachSync: SessionCoachSyncRepository;
+  sessionInstructorSync: SessionInstructorSyncRepository;
   coachArchiveServiceBackfill: CoachArchiveServiceBackfillRepository;
   duplicateCompanyMerge: DuplicateCompanyMergeRepository;
   instructorNoteImport: InstructorNoteImportRepository;

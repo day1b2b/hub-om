@@ -6,6 +6,7 @@ import { groupInstructorCourses, type InstructorCourse } from "@/features/wiki/i
 function round(overrides: Partial<InstructorCourse>): InstructorCourse {
   return {
     operationId: "op",
+    operationSessionId: "op-session",
     companyName: "가나전자",
     courseName: "AI 리터러시",
     roundNo: "1",
