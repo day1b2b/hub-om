@@ -3,11 +3,13 @@ import { InstructorWikiDetail } from "@/features/wiki/InstructorWikiDetail";
 import {
   aggregateInstructors,
   applyNotionLinks,
+  restrictEntryToBackedSessions,
   type InstructorWikiEntry
 } from "@/features/wiki/instructorWikiModel";
 import { resolveSessionIsAdmin } from "@/lib/auth/requireAdminSession";
 import { requireWorkspaceSession } from "@/lib/auth/requireWorkspaceSession";
 import { getCoachRepository } from "@/lib/data/coachRepositoryFactory";
+import { getInstructorEngagementRepository } from "@/lib/data/instructorEngagementRepositoryFactory";
 import {
   getInstructorNote,
   getInstructorNoteByNotionNo,
@@ -88,6 +90,26 @@ async function renderInstructorWikiDetailPage(params: InstructorWikiDetailPagePr
 
   if (!entry) {
     notFound();
+  }
+
+  // 투입현황은 '운영현황 출신(operationBacked)'만 보인다 — 코치 투입현황과 동일(운영현황=정본).
+  // OM이 운영현황에서 강사를 골라 저장한 회차(manual-session)만 남기고, instructorsText 자유표기만 있던 회차는 뺀다.
+  // 앵커는 노션 강사(InstructorNote.id). 노션에 없는 강사(이름 주소)는 앵커가 없어 거르지 않는다(현행 유지).
+  // 레포 미등록(백필 전/컬렉션 없음)이면 getDataRepositoryOverride가 throw → catch로 필터 생략(전체 표시, 안전).
+  const engagementAnchorId = noteByNo?.id ?? null;
+  if (engagementAnchorId) {
+    try {
+      const engagements = await getInstructorEngagementRepository().listEngagements(engagementAnchorId);
+      const backedSessionIds = new Set(
+        engagements
+          .filter((item) => item.operationBacked && item.status !== "cancelled")
+          .map((item) => item.operationSessionId)
+          .filter((sessionId): sessionId is string => Boolean(sessionId))
+      );
+      entry = restrictEntryToBackedSessions(entry, backedSessionIds);
+    } catch {
+      // 강사 투입 읽기 미연결 → 필터 생략(전체 표시). 백필 후 재방문 시 반영된다.
+    }
   }
 
   // coach-db 연결 시 전문분야/평가/커리큘럼 보강(best-effort).
