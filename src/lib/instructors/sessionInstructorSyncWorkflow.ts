@@ -4,8 +4,7 @@
 // 회차별 MANUAL 투입을 생성하고, 같은 강사의 회차 내 활성 CONTRACT 투입은 MANUAL로 "전환"하며(삭제 아님),
 // 명단에 다시 든 강사의 취소된 MANUAL은 "재활성"하고, 명단에서 빠진 활성 MANUAL은 "취소"한다(삭제 아님).
 // I/O는 주입한 writer로만 한다(순수 오케스트레이션 → 페이크로 테스트 가능). 이름 매칭·계획은 sessionInstructorSync.
-import { normalizeInstructorName } from "./instructorContractMatch";
-import { planSessionInstructorSync, planSessionInstructorsByIds, type ExistingSessionInstructorEngagement } from "./sessionInstructorSync";
+import { buildInstructorNameToIdMap, planSessionInstructorSync, planSessionInstructorsByIds, type ExistingSessionInstructorEngagement } from "./sessionInstructorSync";
 
 export interface SyncInstructorSessionInput {
   /** OperationSession.id (uuid) — InstructorEngagement.operationSessionId에 넣는다. */
@@ -116,7 +115,7 @@ export async function syncSessionInstructors(
   today: Date,
   dryRun: boolean
 ): Promise<SessionInstructorSyncResult> {
-  const nameToInstructorNoteId = new Map(instructors.map((instructor) => [normalizeInstructorName(instructor.name), instructor.id]));
+  const nameToInstructorNoteId = buildInstructorNameToIdMap(instructors);
   const result: SessionInstructorSyncResult = { checkedSessions: sessions.length, created: 0, converted: 0, reactivated: 0, cancelled: 0, unmatched: [], apply: !dryRun };
 
   for (const session of sessions) {

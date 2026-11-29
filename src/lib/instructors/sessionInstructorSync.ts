@@ -11,12 +11,52 @@ import { normalizeInstructorName } from "./instructorContractMatch";
 
 const CANCELLED = "CANCELLED";
 
+/** 괄호 소속주석("(존코바)"·"(폴라리스클라우드)" 등)을 떼고 공백을 다듬는다. 파서와 명부 맵이 같은 변환을 쓰게 공유한다. */
+function stripInstructorAnnotations(name: string): string {
+  return name.replace(/\([^)]*\)/g, "").trim();
+}
+
 /** instructorsText에서 강사 이름들을 뽑는다. 콤마·슬래시·가운뎃점 구분, 괄호 소속주석("(존코바)" 등)·공백 제거. */
 export function parseSessionInstructorNames(instructorsText: string | null | undefined): string[] {
   return String(instructorsText ?? "")
     .split(/[,/·]/)
-    .map((raw) => raw.replace(/\([^)]*\)/g, "").trim())
+    .map((raw) => stripInstructorAnnotations(raw))
     .filter(Boolean);
+}
+
+/**
+ * 강사위키 명부 → (정규화 이름 → instructorNoteId) 맵.
+ * 노션 이름 전체(정규화) 키에 더해, 괄호 주석을 뗀 정규화 키도 추가한다.
+ *
+ * parseSessionInstructorNames가 운영현황 이름에서 괄호를 떼므로, 조회키는 늘 괄호가 없다.
+ * 그런데 맵을 노션 '풀네임'(괄호 포함)으로만 키 잡으면, 노션 이름 자체에 괄호가 있는 강사
+ * (예: "김기호(폴라리스클라우드)", "이요한(존코바)")는 조회키("김기호")와 영원히 어긋나
+ * 투입이 0개가 되고, 표시층의 operationBacked 필터가 그 강사 투입현황을 전부 가린다.
+ *
+ * 가산적으로만 동작한다(기존 풀네임 키는 그대로 두고 괄호 뗀 키를 '추가'). 뗀 키가
+ * 이미 다른 강사의 정확한 이름과 겹치면 덮어쓰지 않고(정확 이름 우선), 뗀 결과가 둘 이상
+ * 강사와 겹치면 동명이인 추측을 피하려고 그 키는 넣지 않는다.
+ */
+export function buildInstructorNameToIdMap(
+  instructors: ReadonlyArray<{ name: string; id: string }>
+): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const instructor of instructors) {
+    const full = normalizeInstructorName(instructor.name);
+    if (full) map.set(full, instructor.id); // 기존 동작 보존(풀네임 키, 마지막 값 우선)
+  }
+  const strippedCount = new Map<string, number>();
+  for (const instructor of instructors) {
+    const key = normalizeInstructorName(stripInstructorAnnotations(instructor.name));
+    if (key) strippedCount.set(key, (strippedCount.get(key) ?? 0) + 1);
+  }
+  for (const instructor of instructors) {
+    const stripped = normalizeInstructorName(stripInstructorAnnotations(instructor.name));
+    if (stripped && !map.has(stripped) && strippedCount.get(stripped) === 1) {
+      map.set(stripped, instructor.id);
+    }
+  }
+  return map;
 }
 
 export interface ExistingSessionInstructorEngagement {
