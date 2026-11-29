@@ -13,7 +13,9 @@ export const INSTRUCTOR_NOTE_MODELS = ["InstructorNote", "ActivityChange"] as co
 
 function toNote(row: MongoRow | null): InstructorNote {
   if (!row) return {};
-  const result: InstructorNote = { recruitAvoid: row.recruitAvoid as boolean, instructorName: row.instructorName as string };
+  // id(instructor_notes 행 UUID)는 개인정보 열람(instructor_private_profiles) 연결 키이자 강사 투입(InstructorEngagement) 앵커다.
+  // Prisma toNote와 달리 여기서 누락하면 note.id=undefined가 되어 PII 클릭열람·투입현황 operationBacked 필터가 모두 동작하지 않는다.
+  const result: InstructorNote = { id: row.id as string, recruitAvoid: row.recruitAvoid as boolean, instructorName: row.instructorName as string };
   if (row.notionNo !== null) result.notionNo = row.notionNo as number;
   for (const field of ["displayName", "notionId", "partnerId", "notes"] as const) {
     if (row[field]) result[field] = row[field] as string;
