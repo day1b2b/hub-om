@@ -81,7 +81,8 @@ test("source network, JSON and arbitrary issue errors never become public except
 test("default notifier preserves recipient selection and absorbs lookup/send failures without external sends", async () => {
   let userReads = 0, failing = false; const sent: Array<[string, string]> = [];
   mock.module("./teamUsers/teamUserRepository", { namedExports: { listTeamUsers: async () => { userReads++; if (failing) throw new Error(poison); return [{ email: "synthetic@example.invalid", slackId: "SYNTHETIC" }]; } } });
-  mock.module("../slack/notifySlack", { namedExports: { sendSlackDirectMessage: async (id: string, text: string) => { sent.push([id, text]); if (failing) throw new Error(poison); } } });
+  // notifier가 scheduleSlackDirectMessage도 import하므로 mock이 그 export를 제공해야 모듈이 로드된다(이 테스트는 즉시 알림만 검증).
+  mock.module("../slack/notifySlack", { namedExports: { sendSlackDirectMessage: async (id: string, text: string) => { sent.push([id, text]); if (failing) throw new Error(poison); }, scheduleSlackDirectMessage: async () => {} } });
   const restore = environment({ SALES_SYNC_ALERT_EMAILS: undefined });
   try {
     const notifier = getSalesRevenueNotifier(); await notifier.notifyFailure("synthetic failure"); assert.equal(userReads, 0);
