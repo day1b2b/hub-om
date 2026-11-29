@@ -8,6 +8,7 @@ const TODAY = "2026-06-01";
 function course(partial: Partial<InstructorCourse> = {}): InstructorCourse {
   return {
     operationId: "op",
+    operationSessionId: "op-session",
     companyName: "회사",
     courseName: "과정",
     roundNo: "1",

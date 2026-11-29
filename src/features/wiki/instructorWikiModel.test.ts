@@ -7,6 +7,8 @@ import {
   instructorWikiHref,
   mergeNotionNotes,
   parseInstructorNames,
+  restrictEntryToBackedSessions,
+  type InstructorCourse,
   type InstructorWikiEntry
 } from "@/features/wiki/instructorWikiModel.ts";
 import type { InstructorNote } from "@/lib/data/instructorNoteRepository.ts";
@@ -90,6 +92,7 @@ function withCourse(name: string, company: string, startDate: string): Instructo
     courses: [
       {
         operationId: `${name}-1`,
+        operationSessionId: `${name}-session-1`,
         companyName: company,
         courseName: "과정",
         roundNo: "1",
@@ -141,4 +144,81 @@ test("자기 자신을 가리키는 연결은 무시한다", () => {
 test("연결이 없으면 목록을 그대로 둔다", () => {
   const entries = [withCourse("김진태", "A사", "2026-01-01")];
   assert.equal(applyNotionLinks(entries, {}), entries);
+});
+
+function courseOn(sessionId: string, company: string): InstructorCourse {
+  return {
+    operationId: `${sessionId}-op`,
+    operationSessionId: sessionId,
+    companyName: company,
+    courseName: "과정",
+    roundNo: "1",
+    role: "강사",
+    status: "완료",
+    startDate: "2026-01-01",
+    endDate: "2026-01-02",
+    om: "",
+    educationFormat: "",
+    region: "",
+    avgSatisfaction: "",
+    instructorSatisfaction: "",
+    instructorWikiLink: ""
+  };
+}
+
+test("restrictEntryToBackedSessions: 운영현황 출신(operationBacked) 회차만 남기고 courseCount·companies를 다시 계산한다", () => {
+  const entry: InstructorWikiEntry = {
+    id: "홍길동",
+    name: "홍길동",
+    companies: ["가나전자", "다라금융", "마바상사"],
+    courseCount: 3,
+    courses: [courseOn("s1", "가나전자"), courseOn("s2", "다라금융"), courseOn("s3", "마바상사")],
+    coach: null,
+    categories: []
+  };
+
+  const restricted = restrictEntryToBackedSessions(entry, new Set(["s1", "s3"]));
+
+  assert.deepEqual(restricted.courses.map((c) => c.operationSessionId), ["s1", "s3"]);
+  assert.equal(restricted.courseCount, 2);
+  assert.deepEqual(restricted.companies, ["가나전자", "마바상사"]);
+  // 원본은 건드리지 않는다(순수 함수).
+  assert.equal(entry.courses.length, 3);
+});
+
+test("restrictEntryToBackedSessions: 출신 회차가 하나도 없으면 빈 투입현황이 된다(백필 전 상태)", () => {
+  const entry: InstructorWikiEntry = {
+    id: "홍길동",
+    name: "홍길동",
+    companies: ["가나전자"],
+    courseCount: 1,
+    courses: [courseOn("s1", "가나전자")],
+    coach: null,
+    categories: ["생성형AI"]
+  };
+
+  const restricted = restrictEntryToBackedSessions(entry, new Set());
+
+  assert.deepEqual(restricted.courses, []);
+  assert.equal(restricted.courseCount, 0);
+  assert.deepEqual(restricted.companies, []);
+  // 투입과 무관한 노션 메타(카테고리)는 유지한다.
+  assert.deepEqual(restricted.categories, ["생성형AI"]);
+});
+
+test("restrictEntryToBackedSessions: 같은 기업의 회차가 섞여도 기업 목록은 중복 없이 재계산된다", () => {
+  const entry: InstructorWikiEntry = {
+    id: "홍길동",
+    name: "홍길동",
+    companies: ["가나전자"],
+    courseCount: 3,
+    courses: [courseOn("s1", "가나전자"), courseOn("s2", "가나전자"), courseOn("s3", "다라금융")],
+    coach: null,
+    categories: []
+  };
+
+  const restricted = restrictEntryToBackedSessions(entry, new Set(["s1", "s2"]));
+
+  assert.equal(restricted.courseCount, 2);
+  assert.deepEqual(restricted.companies, ["가나전자"]);
 });
