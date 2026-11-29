@@ -59,6 +59,8 @@ test("InstructorNote: encrypted partial updates, duplicate-name precedence and r
     await repository.saveNote("Synthetic instructor", { notes: "Updates lowest numbered row" });
     assert.equal((await repository.getNoteByNotionNo(111)).notes, "Updates lowest numbered row");
     assert.equal((await repository.getNoteByNotionNo(222)).notes, "Other numbered row");
+    // toNote가 행 id를 실어야 PII 클릭열람(instructor_private_profiles 연결)과 투입현황 operationBacked 필터 앵커가 동작한다.
+    assert.equal((await repository.getNoteByNotionNo(222)).id, rows().find((row) => row.notionNo === 222)!.id);
     assert.equal((await repository.getNote("Synthetic instructor")).notes, "Unnumbered row");
     const created = await repository.saveNote("Synthetic new name", { instructorName: "Ignored override", notionNo: 999 });
     assert.equal(created.instructorName, "Synthetic new name"); assert.equal(created.notionNo, undefined);
