@@ -17,6 +17,8 @@ export type InstructorRole = "강사" | "실습코치";
 
 export interface InstructorCourse {
   operationId: string;
+  /** 이 투입이 속한 운영현황 회차(OperationSession.id). 강사 engagement의 operationSessionId와 조인해 '운영현황 출신(operationBacked)'만 거르는 키. */
+  operationSessionId: string;
   /** 같은 과정의 여러 회차가 공유하는 Course.id. 투입 이력을 과정 단위로 묶는 키. 없으면 기업+과정명으로 묶는다. */
   courseRecordId?: string;
   companyName: string;
@@ -138,6 +140,7 @@ export function aggregateInstructors(operations: OperationSession[]): Instructor
     }
     entry.courses.push({
       operationId: operation.operationId,
+      operationSessionId: operation.id,
       ...(operation.courseRecordId ? { courseRecordId: operation.courseRecordId } : {}),
       companyName: operation.companyName,
       ...(operation.companyId ? { companyId: operation.companyId } : {}),
@@ -172,6 +175,25 @@ export function aggregateInstructors(operations: OperationSession[]): Instructor
 
   // 목록 기본 정렬은 강사명 ㄱㄴㄷ순(기업위키와 동일). 운영 건수는 행마다 따로 표시된다.
   return entries.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+}
+
+/**
+ * 강사위키 투입현황을 "운영현황 출신(operationBacked)"만 남긴다(②: 운영현황=정본, 코치 투입현황 대응).
+ * backedSessionIds = 그 강사(InstructorNote.id)의 operationBacked·활성 engagement의 operationSessionId 집합.
+ * 뷰(과정 묶음·만족도 평균)는 그대로 두고 소스(courses)만 거른 뒤 courseCount·companies를 다시 계산한다.
+ * instructorsText에만 있고 engagement 없는 회차(미매칭·백필 전)는 제외된다.
+ */
+export function restrictEntryToBackedSessions(
+  entry: InstructorWikiEntry,
+  backedSessionIds: ReadonlySet<string>
+): InstructorWikiEntry {
+  const courses = entry.courses.filter((course) => backedSessionIds.has(course.operationSessionId));
+  return {
+    ...entry,
+    courses,
+    courseCount: courses.length,
+    companies: Array.from(new Set(courses.map((course) => course.companyName).filter(Boolean)))
+  };
 }
 
 export function hasActiveCourse(entry: InstructorWikiEntry): boolean {
