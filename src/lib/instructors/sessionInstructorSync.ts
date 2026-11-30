@@ -11,52 +11,49 @@ import { normalizeInstructorName } from "./instructorContractMatch";
 
 const CANCELLED = "CANCELLED";
 
-/** 괄호 소속주석("(존코바)"·"(폴라리스클라우드)" 등)을 떼고 공백을 다듬는다. 파서와 명부 맵이 같은 변환을 쓰게 공유한다. */
-function stripInstructorAnnotations(name: string): string {
+/** 괄호 소속주석("(존코바)"·"(폴라리스클라우드)" 등)을 떼고 공백을 다듬는다. 풀네임 매칭 실패 시 폴백 조회에 쓴다. */
+export function stripInstructorAnnotations(name: string): string {
   return name.replace(/\([^)]*\)/g, "").trim();
 }
 
-/** instructorsText에서 강사 이름들을 뽑는다. 콤마·슬래시·가운뎃점 구분, 괄호 소속주석("(존코바)" 등)·공백 제거. */
+/**
+ * instructorsText에서 강사 이름들을 뽑는다. 콤마·슬래시·가운뎃점 구분.
+ * 괄호(소속·별칭)는 여기서 떼지 않는다 — 운영현황이 "김기호(폴라리스클라우드)"처럼 이미 구분해 둔 경우가 많아,
+ * 떼면 동명이인("김기호")으로 모호해져 엉뚱한 노트로 간다. 명부와 '풀네임으로 먼저' 맞추고,
+ * 안 맞을 때만 조회 측에서 괄호를 떼고 재시도한다(resolveInstructorNoteId).
+ */
 export function parseSessionInstructorNames(instructorsText: string | null | undefined): string[] {
   return String(instructorsText ?? "")
     .split(/[,/·]/)
-    .map((raw) => stripInstructorAnnotations(raw))
+    .map((raw) => raw.trim())
     .filter(Boolean);
 }
 
 /**
- * 강사위키 명부 → (정규화 이름 → instructorNoteId) 맵.
- * 노션 이름 전체(정규화) 키에 더해, 괄호 주석을 뗀 정규화 키도 추가한다.
- *
- * parseSessionInstructorNames가 운영현황 이름에서 괄호를 떼므로, 조회키는 늘 괄호가 없다.
- * 그런데 맵을 노션 '풀네임'(괄호 포함)으로만 키 잡으면, 노션 이름 자체에 괄호가 있는 강사
- * (예: "김기호(폴라리스클라우드)", "이요한(존코바)")는 조회키("김기호")와 영원히 어긋나
- * 투입이 0개가 되고, 표시층의 operationBacked 필터가 그 강사 투입현황을 전부 가린다.
- *
- * 가산적으로만 동작한다(기존 풀네임 키는 그대로 두고 괄호 뗀 키를 '추가'). 뗀 키가
- * 이미 다른 강사의 정확한 이름과 겹치면 덮어쓰지 않고(정확 이름 우선), 뗀 결과가 둘 이상
- * 강사와 겹치면 동명이인 추측을 피하려고 그 키는 넣지 않는다.
+ * 강사위키 명부 → (정규화 '풀네임' → instructorNoteId) 맵.
+ * 노션 '강사명' 그대로(괄호 포함)를 키로 쓴다. 운영현황 이름도 풀네임으로 먼저 맞추므로,
+ * "김기호(폴라리스클라우드)" 운영현황이 같은 이름의 노션 강사(817)에 정확히 붙고,
+ * 노션에 없는 고아 "김기호" 노트로 새지 않는다(괄호가 구분자 역할을 유지).
  */
 export function buildInstructorNameToIdMap(
   instructors: ReadonlyArray<{ name: string; id: string }>
 ): Map<string, string> {
   const map = new Map<string, string>();
   for (const instructor of instructors) {
-    const full = normalizeInstructorName(instructor.name);
-    if (full) map.set(full, instructor.id); // 기존 동작 보존(풀네임 키, 마지막 값 우선)
-  }
-  const strippedCount = new Map<string, number>();
-  for (const instructor of instructors) {
-    const key = normalizeInstructorName(stripInstructorAnnotations(instructor.name));
-    if (key) strippedCount.set(key, (strippedCount.get(key) ?? 0) + 1);
-  }
-  for (const instructor of instructors) {
-    const stripped = normalizeInstructorName(stripInstructorAnnotations(instructor.name));
-    if (stripped && !map.has(stripped) && strippedCount.get(stripped) === 1) {
-      map.set(stripped, instructor.id);
-    }
+    const key = normalizeInstructorName(instructor.name);
+    if (key) map.set(key, instructor.id); // 풀네임 키(마지막 값 우선). 동명이인 제거는 호출자(rosterWithoutNameCollisions)가 한다.
   }
   return map;
+}
+
+/**
+ * 운영현황 이름 → instructorNoteId 해석. 풀네임으로 먼저 맞추고, 없으면 괄호(소속주석)를 떼고 재시도한다.
+ * 풀네임 우선이라 "김기호(폴라리스클라우드)"는 같은 이름 노션 강사에 정확히 가고, "홍길동(대리)"처럼
+ * 노션에 없는 주석만 폴백으로 "홍길동"에 붙는다.
+ */
+export function resolveInstructorNoteId(name: string, nameToInstructorNoteId: ReadonlyMap<string, string>): string | undefined {
+  return nameToInstructorNoteId.get(normalizeInstructorName(name))
+    ?? nameToInstructorNoteId.get(normalizeInstructorName(stripInstructorAnnotations(name)));
 }
 
 export interface ExistingSessionInstructorEngagement {
@@ -97,7 +94,7 @@ export function planSessionInstructorSync(
   const unmatchedNames: string[] = [];
   const seenUnmatched = new Set<string>();
   for (const name of names) {
-    const instructorNoteId = nameToInstructorNoteId.get(normalizeInstructorName(name));
+    const instructorNoteId = resolveInstructorNoteId(name, nameToInstructorNoteId);
     if (instructorNoteId) {
       wantedInstructorNoteIds.add(instructorNoteId);
     } else if (!seenUnmatched.has(name)) {
