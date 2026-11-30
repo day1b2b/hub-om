@@ -3985,7 +3985,17 @@ td span {
   padding: 3px 5px;
 }
 
-.coach-public-day-confirmed {
+.coach-public-day.reserved {
+  background: #fff1dd;
+  color: #c2691a;
+  cursor: not-allowed;
+  display: flex;
+  overflow: hidden;
+  padding: 3px 5px;
+}
+
+.coach-public-day-confirmed,
+.coach-public-day-reserved {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -4054,6 +4064,11 @@ td span {
 .coach-public-legend i.confirmed {
   background: #dcebff;
   border-color: #dcebff;
+}
+
+.coach-public-legend i.reserved {
+  background: #fff1dd;
+  border-color: #fde0bb;
 }
 
 .coach-public-section-title {
