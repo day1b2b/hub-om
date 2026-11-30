@@ -131,6 +131,7 @@ test("coach reads retain date/status DTOs, lastSaved fallback and access-only lo
     },
     coachEngagement: { async findMany() { return [{ id: "engagement", courseName: "Synthetic course", startDate: date("2026-10-01"), endDate: date("2026-10-03"), startTime: null, endTime: null, status: "IN_PROGRESS", sourceEngagementId: "manual-session:synthetic:engagement" }]; } },
     coachEngagementSchedule: { async findMany() { return [{ date: date("2026-10-01"), startTime: "09:00", endTime: "12:00", engagement: { courseName: "Synthetic course", status: "IN_PROGRESS", sourceEngagementId: "manual-session:synthetic:engagement" } }]; } },
+    coachDayReservation: { async findMany() { return [{ date: date("2026-10-05"), reservedByName: "Synthetic manager", reservedByEmail: "manager@example.invalid" }]; } },
     coachScheduleAccessLog: {
       async findUnique() { return { lastEditedAt: explicitSaved }; },
       async upsert(args: { update: Record<string, unknown> }) { accessed.push(args); }
@@ -142,6 +143,7 @@ test("coach reads retain date/status DTOs, lastSaved fallback and access-only lo
     schedules: [{ id: "schedule", date: "2026-10-01", startTime: "09:00", endTime: "12:00" }],
     engagements: [{ id: "engagement", courseName: "Synthetic course", startDate: "2026-10-01", endDate: "2026-10-03", startTime: null, endTime: null, status: "in_progress" }],
     engagementSchedules: [{ date: "2026-10-01", startTime: "09:00", endTime: "12:00", courseName: "Synthetic course", status: "in_progress" }],
+    reservations: [{ date: "2026-10-05", reservedByName: "Synthetic manager", reservedByEmail: "manager@example.invalid" }],
     lastSavedAt: saved.toISOString()
   });
   assert.deepEqual(Object.keys(accessed[0].update), ["accessedAt"]);

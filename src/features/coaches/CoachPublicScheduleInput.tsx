@@ -64,6 +64,8 @@ export function CoachPublicScheduleInput() {
   const [coach, setCoach] = useState<CoachInfo | null>(null);
   const [slotKeys, setSlotKeys] = useState<Set<string>>(new Set());
   const [confirmed, setConfirmed] = useState<EngagementScheduleEntry[]>([]);
+  // 매니저가 확정 이전에 잡아둔 예약(날짜+예약 매니저). 코치는 '예약됨'으로 보기만 하고 그 날엔 가용을 못 고친다.
+  const [reservations, setReservations] = useState<{ date: string; reservedByName: string; reservedByEmail: string }[]>([]);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -158,6 +160,7 @@ export function CoachPublicScheduleInput() {
     const scheduleData = (await scheduleResponse.json()) as {
       schedules: ScheduleSlot[];
       engagementSchedules: EngagementScheduleEntry[];
+      reservations?: { date: string; reservedByName: string; reservedByEmail: string }[];
       lastSavedAt: string | null;
     };
 
@@ -166,6 +169,7 @@ export function CoachPublicScheduleInput() {
     setSavedDates([...new Set(scheduleData.schedules.map((item) => item.date))].sort());
     setCheckedDates(new Set());
     setConfirmed(scheduleData.engagementSchedules);
+    setReservations(scheduleData.reservations ?? []);
     setLastSavedAt(scheduleData.lastSavedAt);
     setSelectedDates(new Set());
     setDirty(false);
@@ -192,16 +196,20 @@ export function CoachPublicScheduleInput() {
   }, [yearMonth]);
 
   const confirmedByDate = useMemo(() => new Set(confirmed.map((item) => item.date)), [confirmed]);
-  // 확정일은 '날짜 통째 제외' — 가용 표시/입력 모델에서 빼, 달력·하단 목록 어디서도 가용을 넣거나 고칠 수 없게 한다.
-  // (기존에 넣어둔 slotKeys는 지우지 않아 저장 시 보존되고, 투입이 취소돼 확정이 풀리면 다시 보인다.)
+  // 날짜 → 그 날 예약(매니저명). 확정과 겹치면 확정이 우선이라 표시에서만 밀린다(아래 locked에 함께 들어감).
+  const reservedByDate = useMemo(() => new Map(reservations.map((item) => [item.date, item])), [reservations]);
+  // 잠긴 날 = 확정 ∪ 예약. 이 날들은 가용 입력/선택/드래그에서 제외한다(코치가 손대지 못함).
+  const lockedByDate = useMemo(() => new Set([...confirmedByDate, ...reservedByDate.keys()]), [confirmedByDate, reservedByDate]);
+  // 확정·예약일은 '날짜 통째 제외' — 가용 표시/입력 모델에서 빼, 달력·하단 목록 어디서도 가용을 넣거나 고칠 수 없게 한다.
+  // (기존에 넣어둔 slotKeys는 지우지 않아 저장 시 보존되고, 투입/예약이 풀리면 다시 보인다.)
   const availableByDate = useMemo(() => {
     const dates = new Set<string>();
     for (const key of slotKeys) {
       const date = key.split("|")[0];
-      if (!confirmedByDate.has(date)) dates.add(date);
+      if (!lockedByDate.has(date)) dates.add(date);
     }
     return dates;
-  }, [slotKeys, confirmedByDate]);
+  }, [slotKeys, lockedByDate]);
 
   // 확정일 칸에 보여 줄 과정명(짧게 자름). 같은 날 2건 이상이면 "첫 과정 +N", 툴팁엔 전체.
   const confirmedCourseByDate = useMemo(() => {
@@ -268,7 +276,7 @@ export function CoachPublicScheduleInput() {
     }
     const dates = new Set<string>([...byDate.keys(), ...savedDates]);
     return [...dates]
-      .filter((date) => !confirmedByDate.has(date)) // 확정일은 가용 목록에서 제외(잠금 — 하단에서도 못 고침)
+      .filter((date) => !lockedByDate.has(date)) // 확정·예약일은 가용 목록에서 제외(잠금 — 하단에서도 못 고침)
       .sort()
       .map((date) => {
         const slots = byDate.get(date) ?? new Set<string>();
@@ -277,10 +285,10 @@ export function CoachPublicScheduleInput() {
         const evening = slotsInRange("18:00", "22:00").some((slot) => slots.has(slot));
         return { date, morning, afternoon, evening, allDay: morning && afternoon && evening };
       });
-  }, [slotKeys, savedDates, confirmedByDate]);
+  }, [slotKeys, savedDates, lockedByDate]);
 
   function toggleDate(date: string) {
-    if (confirmedByDate.has(date)) return; // 확정일은 잠금(선택 불가)
+    if (lockedByDate.has(date)) return; // 확정·예약일은 잠금(선택 불가)
     setSelectedDates((previous) => {
       const next = new Set(previous);
       if (next.has(date)) next.delete(date);
@@ -297,7 +305,7 @@ export function CoachPublicScheduleInput() {
   // 지나간 경로가 아니라 시작~현재의 '연속 날짜 범위'를 계산한다. 시작 칸이 이미 선택돼 있으면 그 범위를
   // 해제, 비어 있으면 선택(앵커 기준 모드) — 선택도 드래그, 취소도 드래그.
   function startDateDrag(date: string) {
-    if (confirmedByDate.has(date)) return; // 확정일에선 드래그 시작 안 함(잠금)
+    if (lockedByDate.has(date)) return; // 확정·예약일에선 드래그 시작 안 함(잠금)
     dragAnchor.current = { date, base: new Set(selectedDates), moved: false, mode: selectedDates.has(date) ? "remove" : "add" };
   }
 
@@ -308,7 +316,7 @@ export function CoachPublicScheduleInput() {
     const date = target instanceof HTMLElement ? target.dataset.date : undefined;
     if (!date || date === anchor.date) return;
     anchor.moved = true;
-    const range = datesBetween(anchor.date, date).filter((rangeDate) => !confirmedByDate.has(rangeDate)); // 확정일은 범위에서 제외
+    const range = datesBetween(anchor.date, date).filter((rangeDate) => !lockedByDate.has(rangeDate)); // 확정·예약일은 범위에서 제외
     if (anchor.mode === "add") {
       setSelectedDates(new Set([...anchor.base, ...range]));
     } else {
@@ -335,7 +343,7 @@ export function CoachPublicScheduleInput() {
     }
     setSelectedDates((previous) => {
       const next = new Set(previous);
-      for (const date of dates) if (!confirmedByDate.has(date)) next.add(date); // 확정일 제외
+      for (const date of dates) if (!lockedByDate.has(date)) next.add(date); // 확정·예약일 제외
       return next;
     });
   }
@@ -557,18 +565,22 @@ export function CoachPublicScheduleInput() {
               {calendarCells(yearMonth).map((date, index) => {
                 if (!date) return <span aria-hidden="true" key={`empty-${index}`} />;
                 const day = Number(date.slice(-2));
-                const locked = confirmedByDate.has(date);
+                const isConfirmed = confirmedByDate.has(date);
+                const reservation = isConfirmed ? undefined : reservedByDate.get(date); // 확정이 예약보다 우선
+                const locked = isConfirmed || Boolean(reservation);
                 const course = confirmedCourseByDate.get(date);
+                const reservedBy = reservation?.reservedByName?.trim() || "예약됨";
                 const className = [
                   "coach-public-day",
                   selectedDates.has(date) ? "selected" : "",
                   availableByDate.has(date) ? "available" : "",
-                  locked ? "confirmed" : ""
+                  isConfirmed ? "confirmed" : "",
+                  reservation ? "reserved" : ""
                 ].filter(Boolean).join(" ");
                 return (
                   <button
                     aria-disabled={locked || undefined}
-                    aria-label={locked ? `${day}일 확정${course ? `: ${course.title}` : ""} · 선택 불가` : undefined}
+                    aria-label={isConfirmed ? `${day}일 확정${course ? `: ${course.title}` : ""} · 선택 불가` : reservation ? `${day}일 예약: ${reservedBy} 매니저 · 선택 불가` : undefined}
                     className={className}
                     data-date={date}
                     key={date}
@@ -579,16 +591,24 @@ export function CoachPublicScheduleInput() {
                       }
                     }}
                     onPointerDown={() => startDateDrag(date)}
-                    title={locked && course ? `${course.title} · 확정 · 선택 불가` : undefined}
+                    title={isConfirmed && course ? `${course.title} · 확정 · 선택 불가` : reservation ? `${reservedBy} 매니저가 예약 · 선택 불가` : undefined}
                     type="button"
                   >
-                    {locked ? (
+                    {isConfirmed ? (
                       <span className="coach-public-day-confirmed">
                         <span className="coach-public-day-top">
                           <span>{day}</span>
                           <span aria-hidden="true">🔒</span>
                         </span>
                         {course ? <span className="coach-public-day-course">{course.label}</span> : null}
+                      </span>
+                    ) : reservation ? (
+                      <span className="coach-public-day-reserved">
+                        <span className="coach-public-day-top">
+                          <span>{day}</span>
+                          <span aria-hidden="true">📌</span>
+                        </span>
+                        <span className="coach-public-day-course">{reservedBy}</span>
                       </span>
                     ) : (
                       day
@@ -601,6 +621,7 @@ export function CoachPublicScheduleInput() {
             <div className="coach-public-legend">
               <span><i className="available" />가능</span>
               <span><i className="confirmed" />확정</span>
+              <span><i className="reserved" />예약</span>
               <span><i className="selected" />선택</span>
             </div>
 
