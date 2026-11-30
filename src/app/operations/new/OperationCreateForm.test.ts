@@ -225,6 +225,22 @@ test("무관한 storage 이벤트는 다른 탭의 pending snapshot으로 작성
   assert.ok(ui.inputValues().includes("아직 제출하지 않은 과정"));
 });
 
+test("삭제된 회차 충돌로 재개가 막히면 폐기 버튼으로 진행 중 등록만 비우고 폼을 푼다", async () => {
+  const ui = harness({ pending: snapshot(), request: async () => Response.json({ ok: false, error: "이미 처리한 등록 요청과 내용이 다르거나 해당 회차가 삭제되었습니다. 운영현황을 확인해주세요." }, { status: 409 }) });
+  await ui.settle();
+  // 폐기 버튼은 충돌 전에는 보이지 않는다(함부로 폐기 방지).
+  assert.equal(ui.text().includes("이 등록 폐기하고 새로 시작"), false);
+  // 재개는 삭제된 회차 충돌로 막힌다 — 서버 삭제·쓰기 없음, 입력은 보존.
+  await ui.click("원래 등록 계속하기"); await ui.settle();
+  assert.equal(ui.calls.length, 1); assert.equal(ui.removals.length, 0); assert.equal(ui.writes.length, 0);
+  assert.match(ui.text(), /삭제됐거나 내용이 달라져 재개할 수 없습니다/);
+  // 폐기 → 저장된 진행 중 등록만 비우고 폼 잠금 해제(저장 버튼 복귀). 서버는 호출하지 않는다.
+  await ui.click("이 등록 폐기하고 새로 시작"); await ui.settle();
+  assert.deepEqual(ui.removals, ["operation-submission:team_1"]);
+  assert.ok(ui.button("저장"));
+  assert.equal(ui.calls.length, 1);
+});
+
 test("legacy 네 prefix·미확정 표시·storage clear와 사용자 정의 전환 이벤트는 재확인한다", async () => {
   const ui = harness(); await ui.settle();
   for (const key of [...legacySources.LEGACY_DRAFT_PREFIXES.map(prefix => `${prefix}fixture`), legacySources.LEGACY_REGISTRATION_UNRESOLVED, null]) {
