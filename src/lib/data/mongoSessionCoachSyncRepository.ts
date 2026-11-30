@@ -25,7 +25,7 @@ import type { SessionCoachWriter, SyncSessionInput } from "../coaches/sessionCoa
 import { applySessionCoachesByIds, type ApplySessionCoachesResult } from "../coaches/sessionCoachSyncWorkflow";
 
 // 읽기: Course(과정명 조인)·OperationSession·Coach·CoachEngagement. 쓰기: CoachEngagement·CoachEngagementSchedule·ActivityChange(감사).
-export const SESSION_COACH_SYNC_MODELS = ["Course", "OperationSession", "Coach", "CoachEngagement", "CoachEngagementSchedule", "ActivityChange"] as const;
+export const SESSION_COACH_SYNC_MODELS = ["Course", "OperationSession", "Coach", "CoachEngagement", "CoachEngagementSchedule", "CoachDayReservation", "ActivityChange"] as const;
 type Options = MongoOperationOptions & { allowShadowWrites: true };
 const TXN_TIMEOUT_MS = 60_000; // Postgres TXN_TIMEOUT_MS와 맞춤. 청크(50)당 트랜잭션 1개.
 const READ_TIMEOUT_MS = 30_000;
@@ -95,6 +95,16 @@ export class MongoSessionCoachSyncRepository implements SessionCoachSyncReposito
         // Postgres의 deleteMany+createMany를 감사 보존을 위해 per-row 삭제+생성으로 미러.
         for (const row of await store.scan("CoachEngagementSchedule", { engagementId }, session)) await remove("CoachEngagementSchedule", row);
         for (const row of rows) await this.writeRow("CoachEngagementSchedule", { id: randomUUID(), ...row }, null, session);
+        // 운영현황 투입이 확정되면 같은 코치·날짜의 '예약(선점)'은 더 필요 없어 취소하고, 어느 확정으로
+        // 이어졌는지 confirmedEngagementId에 남긴다(Prisma cancelReservationsForConfirmedSchedules 미러).
+        const datesByCoach = new Map<string, Date[]>();
+        for (const row of rows) { const list = datesByCoach.get(row.coachId) ?? []; list.push(row.date); datesByCoach.set(row.coachId, list); }
+        const now = new Date();
+        for (const [coachId, dates] of datesByCoach) {
+          for (const reservation of await store.scan("CoachDayReservation", { coachId, date: { $in: dates }, cancelledAt: null }, session)) {
+            await this.writeRow("CoachDayReservation", { ...reservation, cancelledAt: now, confirmedEngagementId: engagementId }, reservation, session);
+          }
+        }
       },
       convertToManual: async (ids) => {
         for (const id of ids) { const row = await previous("CoachEngagement", id); await this.writeRow("CoachEngagement", { ...row, source: "MANUAL" }, row, session); }

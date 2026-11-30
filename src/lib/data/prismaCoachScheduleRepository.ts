@@ -4,6 +4,7 @@ import type { CoachDateReservation, CoachManagerMonthSchedules, CoachMonthSchedu
 import { getPrismaClient } from "./prisma";
 import { lockPrismaCoach } from "./prismaCoachLock";
 import { isOperationBackedSourceId } from "../coaches/operationBacked";
+import { reservationActiveSince } from "../coaches/reservationExpiry";
 
 function monthRange(yearMonth: string) {
   const range = parseMonthRange(yearMonth);
@@ -58,7 +59,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
         }),
         tx.coachEngagementSchedule.findMany(engagementSchedulesQuery(coachId, range)),
         tx.coachDayReservation.findMany({
-          where: { coachId, cancelledAt: null, date: { gte: range.start, lte: range.end } },
+          where: { coachId, cancelledAt: null, createdAt: { gte: reservationActiveSince(new Date()) }, date: { gte: range.start, lte: range.end } },
           select: { date: true, reservedByName: true, reservedByEmail: true }, orderBy: { date: "asc" }
         }),
         tx.coachScheduleAccessLog.findUnique({ where: { coachId_yearMonth: { coachId, yearMonth } }, select: { lastEditedAt: true } }),
@@ -123,6 +124,11 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
       await lockPrismaCoach(tx, coachId);
       const coach = await tx.coach.findUnique({ where: { id: coachId }, select: { id: true, deletedAt: true } });
       if (!coach || coach.deletedAt) return null;
+      // 만료된(미확정·7일 경과) 활성 예약은 취소해 재예약을 허용한다. 이후 '이미 있음'은 신선한 예약만 본다.
+      await tx.coachDayReservation.updateMany({
+        where: { coachId, date: { in: validDates.map(toDbDate) }, cancelledAt: null, createdAt: { lt: reservationActiveSince(new Date()) } },
+        data: { cancelledAt: new Date() }
+      });
       const existingRows = await tx.coachDayReservation.findMany({
         where: { coachId, date: { in: validDates.map(toDbDate) }, cancelledAt: null },
         select: { date: true, reservedByName: true, reservedByEmail: true }
@@ -152,7 +158,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
 
   async listReservedCoachIdsOn(date: string): Promise<string[]> {
     const rows = await getPrismaClient().coachDayReservation.findMany({
-      where: { date: toDbDate(date), cancelledAt: null },
+      where: { date: toDbDate(date), cancelledAt: null, createdAt: { gte: reservationActiveSince(new Date()) } },
       select: { coachId: true },
       distinct: ["coachId"]
     });
