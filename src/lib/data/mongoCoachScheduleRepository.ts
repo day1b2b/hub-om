@@ -9,6 +9,7 @@ import { prepareMongoReadStore, assertMongoReadStoreReady } from "./mongoReadSto
 import { encodeMongoRuntimeDocument } from "./mongoRuntimeCodec";
 import { operationAuditRow } from "./mongoOperationAudit";
 import { isOperationBackedSourceId } from "../coaches/operationBacked";
+import { reservationActiveSince } from "../coaches/reservationExpiry";
 
 export const COACH_SCHEDULE_MODELS = ["Coach", "CoachSchedule", "CoachScheduleAccessLog", "CoachDayReservation", "CoachEngagement", "CoachEngagementSchedule", "ActivityChange"] as const;
 type Options = MongoOperationOptions & { allowShadowWrites: true };
@@ -122,7 +123,7 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
       const engagements = (await this.store.scan("CoachEngagement", { coachId, endDate: { $gte: start }, startDate: { $lte: end } }, session))
         .filter(row => isOperationBackedSourceId(row.sourceEngagementId as string | null))
         .sort((a, b) => (a.startDate as Date).getTime() - (b.startDate as Date).getTime() || String(a.courseName).localeCompare(String(b.courseName)));
-      const reservations = (await this.store.scan("CoachDayReservation", { coachId, date: { $gte: start, $lte: end }, cancelledAt: null }, session))
+      const reservations = (await this.store.scan("CoachDayReservation", { coachId, date: { $gte: start, $lte: end }, cancelledAt: null, createdAt: { $gte: reservationActiveSince(new Date()) } }, session))
         .sort((a, b) => (a.date as Date).getTime() - (b.date as Date).getTime())
         .map(row => ({ date: day(row.date), reservedByName: (row.reservedByName as string) ?? "", reservedByEmail: (row.reservedByEmail as string) ?? "" }));
       const maximum = schedules.reduce<Date | null>((max, row) => !max || (row.updatedAt as Date) > max ? row.updatedAt as Date : max, null);
@@ -167,10 +168,13 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
     return this.transaction(async session => {
       await lockMongoCoachScheduling(this.store, coachId, session);
       if (!await this.coach(coachId, session)) return null;
+      const now = new Date(), cutoff = reservationActiveSince(now);
       const rows = await this.store.scan("CoachDayReservation", { coachId, date: { $in: parsed.map(value => new Date(`${value}T00:00:00.000Z`)) }, cancelledAt: null }, session);
-      const byDate = new Map(rows.map(row => [day(row.date), row]));
+      // 만료된(미확정·7일 경과) 활성 예약은 취소해 유니크 슬롯을 비우고 재예약을 허용한다. 신선한 예약만 '이미 있음'으로 본다.
+      for (const row of rows) if ((row.createdAt as Date) < cutoff) await this.write("CoachDayReservation", { ...row, cancelledAt: now }, row, session);
+      const byDate = new Map(rows.filter(row => !((row.createdAt as Date) < cutoff)).map(row => [day(row.date), row]));
       for (const value of parsed) {
-        if (!byDate.has(value)) byDate.set(value, await this.write("CoachDayReservation", { id: randomUUID(), coachId, date: new Date(`${value}T00:00:00.000Z`), reservedByName: author.name, reservedByEmail: author.email, createdAt: new Date() }, null, session));
+        if (!byDate.has(value)) byDate.set(value, await this.write("CoachDayReservation", { id: randomUUID(), coachId, date: new Date(`${value}T00:00:00.000Z`), reservedByName: author.name, reservedByEmail: author.email, createdAt: now }, null, session));
       }
       return parsed.map(value => { const row = byDate.get(value)!; return { date: value, reservedByName: row.reservedByName as string, reservedByEmail: row.reservedByEmail as string }; });
     });
@@ -191,7 +195,7 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
     const parsed = parseDates([date]); if (!parsed) return [];
     // coachId·date·cancelledAt는 활성 예약 유니크 인덱스(runtime_active_reservation) 키라 암호화되지 않아 그대로 매칭·그룹핑한다.
     const rows = await this.store.collection("CoachDayReservation").aggregate(
-      [{ $match: { cancelledAt: null, date: new Date(`${parsed[0]}T00:00:00.000Z`) } }, { $group: { _id: "$coachId" } }],
+      [{ $match: { cancelledAt: null, createdAt: { $gte: reservationActiveSince(new Date()) }, date: new Date(`${parsed[0]}T00:00:00.000Z`) } }, { $group: { _id: "$coachId" } }],
       { collation: { locale: "simple" } }
     ).toArray();
     return rows.map(row => row._id as string);

@@ -38,6 +38,10 @@ test("reservation responses retain actual owners and input order; only missing d
   const state = transactional({
     coach: { async findUnique() { state.assertActive(); return { id: coachId, deletedAt: null }; } },
     coachDayReservation: {
+      async updateMany(args: { where: { cancelledAt: null; createdAt: { lt: Date } } }) {
+        state.assertActive(); state.events.push("expire");
+        assert.equal(args.where.cancelledAt, null); assert.ok(args.where.createdAt.lt instanceof Date); // 만료된(미확정·7일 경과) 예약 취소
+      },
       async findMany(args: { where: { coachId: string; date: { in: Date[] }; cancelledAt: null } }) {
         state.assertActive(); state.events.push("read"); assert.equal(args.where.cancelledAt, null);
         assert.deepEqual(args.where.date.in, [date("2026-10-03"), date("2026-10-01"), date("2026-10-02")]);
@@ -56,7 +60,7 @@ test("reservation responses retain actual owners and input order; only missing d
     { date: "2026-10-02", reservedByName: "New owner", reservedByEmail: "new@example.invalid" }
   ]);
   assert.deepEqual(inserted, [{ coachId, date: date("2026-10-02"), reservedByName: "New owner", reservedByEmail: "new@example.invalid" }]);
-  assert.deepEqual(state.events, ["begin", "lock", "read", "create", "commit"]);
+  assert.deepEqual(state.events, ["begin", "lock", "expire", "read", "create", "commit"]);
 });
 
 test("advisory locks are parameterized and use the same key for equivalent UUID case", async () => {
