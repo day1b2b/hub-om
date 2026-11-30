@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeInstructorName } from "./instructorContractMatch";
-import { buildInstructorNameToIdMap, parseSessionInstructorNames, planSessionInstructorSync, planSessionInstructorsByIds, type ExistingSessionInstructorEngagement } from "./sessionInstructorSync";
+import { buildInstructorNameToIdMap, parseSessionInstructorNames, planSessionInstructorSync, planSessionInstructorsByIds, resolveInstructorNoteId, type ExistingSessionInstructorEngagement } from "./sessionInstructorSync";
 
 function nameMap(...names: Array<[string, string]>): Map<string, string> {
   return new Map(names.map(([name, id]) => [normalizeInstructorName(name), id]));
@@ -11,45 +11,50 @@ function eng(id: string, instructorNoteId: string, source: "CONTRACT" | "MANUAL"
   return { id, instructorNoteId, source, status };
 }
 
-test("parseSessionInstructorNames: 콤마·슬래시 구분, 괄호 소속주석·공백 제거", () => {
+test("parseSessionInstructorNames: 콤마·슬래시 구분·공백 다듬음(괄호는 유지)", () => {
   assert.deepEqual(parseSessionInstructorNames("최선신"), ["최선신"]);
-  assert.deepEqual(parseSessionInstructorNames("이요한(존코바)"), ["이요한"]);
+  assert.deepEqual(parseSessionInstructorNames("이요한(존코바)"), ["이요한(존코바)"]); // 괄호 유지 — 풀네임으로 먼저 맞춘다
   assert.deepEqual(parseSessionInstructorNames("최선신, 정을수"), ["최선신", "정을수"]);
   assert.deepEqual(parseSessionInstructorNames("최선신 / 정을수"), ["최선신", "정을수"]);
   assert.deepEqual(parseSessionInstructorNames(""), []);
   assert.deepEqual(parseSessionInstructorNames(null), []);
 });
 
-test("buildInstructorNameToIdMap: 괄호 있는 노션 이름을 괄호 뗀 운영 이름으로도 매칭한다(과트림 수정)", () => {
+test("buildInstructorNameToIdMap: 노션 풀네임 그대로를 키로 쓴다(괄호 뗀 키는 안 넣음)", () => {
   const map = buildInstructorNameToIdMap([
     { name: "김기호(폴라리스클라우드)", id: "817" },
     { name: "정백", id: "305" }
   ]);
-  assert.equal(map.get(normalizeInstructorName("김기호")), "817"); // 운영현황 파서가 괄호를 떼므로 뗀 키로 매칭돼야 한다
-  assert.equal(map.get(normalizeInstructorName("김기호(폴라리스클라우드)")), "817"); // 풀네임 키도 보존
+  assert.equal(map.get(normalizeInstructorName("김기호(폴라리스클라우드)")), "817");
   assert.equal(map.get(normalizeInstructorName("정백")), "305");
+  assert.equal(map.get(normalizeInstructorName("김기호")), undefined);
 });
 
-test("buildInstructorNameToIdMap: 괄호 뗀 이름이 동명이인과 겹치면 추측하지 않는다", () => {
+test("resolveInstructorNoteId: 풀네임 우선, 없으면 괄호 떼고 폴백", () => {
   const map = buildInstructorNameToIdMap([
-    { name: "김기호(폴라리스)", id: "1" },
-    { name: "김기호(존코바)", id: "2" }
+    { name: "김기호(폴라리스클라우드)", id: "817" },
+    { name: "홍길동", id: "hong" }
   ]);
-  assert.equal(map.get(normalizeInstructorName("김기호")), undefined); // 모호 → 뗀 키 미추가
-  assert.equal(map.get(normalizeInstructorName("김기호(폴라리스)")), "1");
-  assert.equal(map.get(normalizeInstructorName("김기호(존코바)")), "2");
+  assert.equal(resolveInstructorNoteId("김기호(폴라리스클라우드)", map), "817"); // 풀네임 정확 매칭
+  assert.equal(resolveInstructorNoteId("홍길동(대리)", map), "hong");         // 노션에 없는 주석 → 폴백
+  assert.equal(resolveInstructorNoteId("정백", map), undefined);
 });
 
-test("buildInstructorNameToIdMap: 정확한 이름이 괄호-별칭보다 우선한다", () => {
+test("resolveInstructorNoteId: '김기호(폴라리스클라우드)'는 노션 817에 가고 고아 '김기호'로 새지 않는다(과트림 회귀 방지)", () => {
+  // 로컬 hub에 노션 강사(817)와 노션에 없는 고아 '김기호'가 공존하는 실제 상황.
   const map = buildInstructorNameToIdMap([
-    { name: "김기호", id: "plain" },
-    { name: "김기호(폴라리스)", id: "paren" }
+    { name: "김기호(폴라리스클라우드)", id: "817" },
+    { name: "김기호", id: "orphan" }
   ]);
-  assert.equal(map.get(normalizeInstructorName("김기호")), "plain"); // 별칭이 정확 이름을 덮지 않는다
+  assert.equal(resolveInstructorNoteId("김기호(폴라리스클라우드)", map), "817"); // 구분자가 살아 정확히 817
+  assert.equal(resolveInstructorNoteId("김기호", map), "orphan");              // 괄호 없는 건만 고아로
 });
 
-test("planSessionInstructorSync: 괄호 노션 이름 강사의 회차를 매칭해 생성한다(과트림 회귀 방지)", () => {
-  const map = buildInstructorNameToIdMap([{ name: "김기호(폴라리스클라우드)", id: "817" }]);
+test("planSessionInstructorSync: 괄호 노션 이름 강사의 회차를 817에 매칭해 생성한다(고아 공존에도)", () => {
+  const map = buildInstructorNameToIdMap([
+    { name: "김기호(폴라리스클라우드)", id: "817" },
+    { name: "김기호", id: "orphan" }
+  ]);
   const plan = planSessionInstructorSync("김기호(폴라리스클라우드)", [], map);
   assert.deepEqual(plan.createInstructorNoteIds, ["817"]);
   assert.deepEqual(plan.unmatchedNames, []);
