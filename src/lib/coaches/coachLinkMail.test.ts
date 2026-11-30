@@ -18,6 +18,13 @@ test("gmail compose url round-trips recipient, subject and body including the to
   assert.equal(url.searchParams.get("to"), "coach@example.com");
   assert.equal(url.searchParams.get("su"), LINK_MAIL_SUBJECT);
   assert.ok(url.searchParams.get("body")?.includes(link));
+  assert.equal(url.searchParams.get("authuser"), null); // 발송계정 미지정이면 활성 계정으로 열림
+});
+
+test("authuser를 주면 공용 발송 계정 작성창으로 연다", () => {
+  const url = new URL(buildCoachLinkMailUrl({ to: "coach@example.com", coachName: "강은서", link: "https://hub-om.skillflo.app/coach?token=a", authuser: "b2b@example.co.kr" }));
+  assert.equal(url.searchParams.get("authuser"), "b2b@example.co.kr");
+  assert.equal(new URL(buildCoachLinkMailUrl({ to: "c@example.com", coachName: "n", link: "l", authuser: "  " })).searchParams.get("authuser"), null); // 공백만이면 무시
 });
 
 test("only the newest log per coach is kept, in the given newest-first order", () => {
