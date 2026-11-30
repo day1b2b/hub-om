@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { companyNameError } from "@/lib/data/companyName";
 import { buildOperationCreateTemplateCsv } from "@/features/operations/operationCreateTemplate";
-import { clearOperationSubmission, hasLegacyOperationSubmission, OperationSubmissionValidationError, persistOperationSubmission, readOperationSubmission, submitOperationSnapshot, type OperationSubmission, type OperationSubmissionProgress, type OperationSubmissionStore } from "@/features/operations/operationSubmission";
+import { clearOperationSubmission, hasLegacyOperationSubmission, OperationSubmissionConflictError, OperationSubmissionValidationError, persistOperationSubmission, readOperationSubmission, submitOperationSnapshot, type OperationSubmission, type OperationSubmissionProgress, type OperationSubmissionStore } from "@/features/operations/operationSubmission";
 import { operationSubmissionStore } from "@/features/operations/operationSubmissionStore";
 import { LEGACY_DRAFT_PREFIXES, LEGACY_REGISTRATION_UNRESOLVED } from "@/lib/privacy/legacyDraftSources";
 import { browserDrafts } from "@/lib/privacy/browserDraftRuntime";
@@ -80,6 +80,8 @@ export function OperationCreateForm({ expectedSubject, initialValues = {}, perso
   const [openDateEditorIndex, setOpenDateEditorIndex] = useState<number | null>(null);
 
   const [pendingSubmission, setPendingSubmission] = useState<OperationSubmission | null>(null);
+  // 재개(원래 등록 계속하기)가 "삭제된 회차/내용 불일치" 충돌(409)로 막혔는지. 이때만 폐기 버튼을 노출한다.
+  const [resumeConflicted, setResumeConflicted] = useState(false);
   const [restoredStore, setRestoredStore] = useState<OperationSubmissionStore | null>(null);
   const storageReady = draftStore !== null && restoredStore === draftStore;
   const submittingRef = useRef(false);
@@ -149,7 +151,14 @@ export function OperationCreateForm({ expectedSubject, initialValues = {}, perso
       {pendingSubmission ? (
         <div role="status" className="operation-form-section">
           <p>{pendingSubmission.payloads[0].companyName} · {pendingSubmission.payloads[0].courseName} · {pendingSubmission.payloads.length}개 회차 등록이 진행 중입니다.</p>
-          <p>중복 등록을 막기 위해 입력을 잠갔습니다. 원래 등록 계속하기를 누르면 저장된 회차를 확인하고 남은 등록을 이어갑니다. 오류가 반복되면 본인 계정으로 로그인한 뒤 다시 시도하거나 담당자에게 문의해주세요.</p>
+          {resumeConflicted ? (
+            <>
+              <p>이 회차는 이미 삭제됐거나 내용이 달라져 재개할 수 없습니다. 아래 <strong>이 등록 폐기하고 새로 시작</strong>을 누르면 입력한 회차는 그대로 두고 새 등록으로 저장할 수 있습니다. 운영현황에 이미 등록된 회차가 있는지는 먼저 확인해주세요.</p>
+              <button className="secondary-action" disabled={!storageReady || submitState === "saving"} onClick={discardPendingSubmission} type="button">이 등록 폐기하고 새로 시작</button>
+            </>
+          ) : (
+            <p>중복 등록을 막기 위해 입력을 잠갔습니다. 원래 등록 계속하기를 누르면 저장된 회차를 확인하고 남은 등록을 이어갑니다. 오류가 반복되면 본인 계정으로 로그인한 뒤 다시 시도하거나 담당자에게 문의해주세요.</p>
+          )}
         </div>
       ) : null}
       <fieldset disabled={!storageReady || pendingSubmission !== null || submitState === "saving"} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
@@ -438,11 +447,33 @@ export function OperationCreateForm({ expectedSubject, initialValues = {}, perso
         }
         return;
       }
+      if (reason instanceof OperationSubmissionConflictError) {
+        // 서버가 이미 처리/삭제한 회차라 재개로는 영구히 통과 불가. 입력은 보존하고 폐기 버튼을 연다.
+        setResumeConflicted(true);
+        setError(reason.message);
+        return;
+      }
       setError(reason instanceof Error && reason.name !== "TimeoutError" && reason.name !== "TypeError"
         ? reason.message
         : "응답을 확인하지 못했습니다. 원래 등록 계속하기로 안전하게 다시 시도해주세요.");
     } finally {
       submittingRef.current = false;
+    }
+  }
+
+  // 재개가 삭제된 회차 충돌로 막혔을 때, 브라우저에 저장된 "진행 중 등록"만 비워 폼 잠금을 푼다.
+  // 입력값(붙여넣은 회차)은 그대로 둬 바로 다시 저장할 수 있게 한다. 서버 데이터는 건드리지 않는다.
+  async function discardPendingSubmission() {
+    if (!storageReady || !draftStore || submittingRef.current) return;
+    try {
+      await clearOperationSubmission(draftStore);
+      setPendingSubmission(null);
+      setResumeConflicted(false);
+      setSubmitState("idle");
+      setProgress(null);
+      setError(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "진행 중 등록 정보를 정리하지 못했습니다. 새로고침 후 다시 시도해주세요.");
     }
   }
 
