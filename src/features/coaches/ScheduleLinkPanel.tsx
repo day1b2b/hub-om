@@ -77,7 +77,7 @@ export function ScheduleLinkPanel() {
       setNoEmailIds((prev) => new Set(prev).add(row.id));
       return;
     }
-    const url = buildCoachLinkMailUrl({ to: payload.email, coachName: row.name, link: row.coachInputUrl });
+    const url = buildCoachLinkMailUrl({ to: payload.email, coachName: row.name, link: row.coachInputUrl, authuser: process.env.NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER });
     if (popup) popup.location.href = url;
     else window.open(url, "_blank");
   }
