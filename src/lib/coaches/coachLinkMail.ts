@@ -23,7 +23,11 @@ export function buildCoachLinkMailBody(coachName: string, link: string): string 
   ].join("\n");
 }
 
-export function buildCoachLinkMailUrl({ to, coachName, link }: { to: string; coachName: string; link: string }): string {
+/**
+ * Gmail 작성창 주소. authuser를 주면(= 운영 공용 발송 계정) 그 계정의 작성창을 연다. 지정 계정에
+ * 로그인돼 있지 않으면 Gmail이 계정 선택을 요구한다. 비면 지금 활성 계정(버튼 누른 OM)으로 열린다.
+ */
+export function buildCoachLinkMailUrl({ to, coachName, link, authuser }: { to: string; coachName: string; link: string; authuser?: string }): string {
   const params = new URLSearchParams({
     view: "cm",
     fs: "1",
@@ -31,6 +35,7 @@ export function buildCoachLinkMailUrl({ to, coachName, link }: { to: string; coa
     su: LINK_MAIL_SUBJECT,
     body: buildCoachLinkMailBody(coachName, link)
   });
+  if (authuser?.trim()) params.set("authuser", authuser.trim());
   return `https://mail.google.com/mail/?${params.toString()}`;
 }
 
