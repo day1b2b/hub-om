@@ -15,6 +15,8 @@ export interface CoachMonthSchedules {
   schedules: CoachScheduleItem[];
   engagements: CoachScheduleEngagement[];
   engagementSchedules: CoachEngagementScheduleItem[];
+  /** 매니저가 확정 이전에 잡아둔 예약(날짜+예약자). 코치 포털에 '예약됨'으로 보여주기 위해 함께 내려준다. */
+  reservations: CoachDateReservation[];
   lastSavedAt: string | null;
 }
 export interface CoachManagerMonthSchedules {

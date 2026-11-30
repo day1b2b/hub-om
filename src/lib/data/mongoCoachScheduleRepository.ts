@@ -122,9 +122,12 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
       const engagements = (await this.store.scan("CoachEngagement", { coachId, endDate: { $gte: start }, startDate: { $lte: end } }, session))
         .filter(row => isOperationBackedSourceId(row.sourceEngagementId as string | null))
         .sort((a, b) => (a.startDate as Date).getTime() - (b.startDate as Date).getTime() || String(a.courseName).localeCompare(String(b.courseName)));
+      const reservations = (await this.store.scan("CoachDayReservation", { coachId, date: { $gte: start, $lte: end }, cancelledAt: null }, session))
+        .sort((a, b) => (a.date as Date).getTime() - (b.date as Date).getTime())
+        .map(row => ({ date: day(row.date), reservedByName: (row.reservedByName as string) ?? "", reservedByEmail: (row.reservedByEmail as string) ?? "" }));
       const maximum = schedules.reduce<Date | null>((max, row) => !max || (row.updatedAt as Date) > max ? row.updatedAt as Date : max, null);
       await this.write("CoachScheduleAccessLog", { id: randomUUID(), coachId, yearMonth, ...log, accessedAt: nextTime(log?.accessedAt) }, log, session);
-      return { schedules: schedules.map(scheduleDto), engagementSchedules,
+      return { schedules: schedules.map(scheduleDto), engagementSchedules, reservations,
         engagements: engagements.map(row => ({ id: row.id as string, courseName: row.courseName as string, startDate: day(row.startDate), endDate: day(row.endDate), startTime: row.startTime as string | null, endTime: row.endTime as string | null, status: String(row.status).toLowerCase() })),
         lastSavedAt: instant(log?.lastEditedAt) ?? instant(maximum) };
     });

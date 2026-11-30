@@ -49,7 +49,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
     const range = monthRange(yearMonth);
     return getPrismaClient().$transaction(async tx => {
       await lockPrismaCoach(tx, coachId);
-      const [schedules, engagements, engagementSchedules, lastSaved, fallbackLastSaved] = await Promise.all([
+      const [schedules, engagements, engagementSchedules, reservationRows, lastSaved, fallbackLastSaved] = await Promise.all([
         tx.coachSchedule.findMany(schedulesQuery(coachId, range)),
         tx.coachEngagement.findMany({
           where: { coachId, endDate: { gte: range.start }, startDate: { lte: range.end } },
@@ -57,6 +57,10 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
           orderBy: [{ startDate: "asc" }, { courseName: "asc" }]
         }),
         tx.coachEngagementSchedule.findMany(engagementSchedulesQuery(coachId, range)),
+        tx.coachDayReservation.findMany({
+          where: { coachId, cancelledAt: null, date: { gte: range.start, lte: range.end } },
+          select: { date: true, reservedByName: true, reservedByEmail: true }, orderBy: { date: "asc" }
+        }),
         tx.coachScheduleAccessLog.findUnique({ where: { coachId_yearMonth: { coachId, yearMonth } }, select: { lastEditedAt: true } }),
         tx.coachSchedule.aggregate({ where: { coachId, date: { gte: range.start, lte: range.end } }, _max: { updatedAt: true } })
       ]);
@@ -70,6 +74,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
         // 포털 표시·확정잠금은 운영현황 출신 투입만(계약시트·삼성 등 보조 소스 제외). Mongo 어댑터와 동일 코드필터.
         engagements: engagements.filter(row => isOperationBackedSourceId(row.sourceEngagementId)).map(row => ({ id: row.id, courseName: row.courseName, startDate: day(row.startDate), endDate: day(row.endDate), startTime: row.startTime, endTime: row.endTime, status: row.status.toLowerCase() })),
         engagementSchedules: engagementSchedules.filter(row => isOperationBackedSourceId(row.engagement.sourceEngagementId)).map(engagementScheduleDto),
+        reservations: reservationRows.map(row => ({ date: day(row.date), reservedByName: row.reservedByName ?? "", reservedByEmail: row.reservedByEmail ?? "" })),
         lastSavedAt: lastSaved?.lastEditedAt?.toISOString() ?? fallbackLastSaved._max.updatedAt?.toISOString() ?? null
       };
     });
