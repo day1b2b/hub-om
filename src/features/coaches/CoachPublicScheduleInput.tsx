@@ -581,10 +581,10 @@ export function CoachPublicScheduleInput() {
         </p>
 
         <div className="coach-public-privacy">
-          <p>입력하신 가능·불가능 일정은 교육 배정 목적으로만 활용되며, 해당 기수(또는 계약) 종료 시 지체 없이 파기됩니다. 본 일정은 코치님과 운영 담당자만 열람할 수 있습니다. 수집에 동의하지 않으실 권리가 있으나, 미동의 시 실습 코칭 배정이 제한될 수 있습니다.</p>
+          <p>입력하신 가능·불가능 일정은 교육 배정 목적으로만 활용되며, 수집일로부터 1년간 보관 후 지체 없이 파기됩니다(단, 교육 진행 시 최종 종료일로부터 1년 연장). 본 일정은 코치님과 운영 담당자만 열람할 수 있습니다. 동의를 거부하실 수 있으나, 미동의 시 코칭 배정이 제한될 수 있습니다.</p>
           <label className="coach-public-consent">
             <input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" />
-            <span>(필수) 교육 일정 배정을 위한 가능·불가능 일정 수집·이용에 동의합니다.</span>
+            <span>(필수) 위 개인정보 수집·이용에 동의합니다.</span>
           </label>
         </div>
 
