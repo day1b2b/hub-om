@@ -18,6 +18,7 @@ export function buildCoachLinkMailBody(coachName: string, link: string): string 
     "",
     "· 코치님만 쓰시는 개인 링크예요.",
     "· 언제든 다시 들어와 고치실 수 있어요.",
+    "· 링크를 여시면 개인정보 수집·이용 동의 안내가 먼저 나와요. 동의 후 일정을 입력해 주세요 :)",
     "",
     "감사합니다 :)"
   ].join("\n");
