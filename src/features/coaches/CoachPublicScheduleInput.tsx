@@ -578,6 +578,8 @@ export function CoachPublicScheduleInput() {
           날짜는 눌러서, 또는 쓸어서 여러 날을 한 번에 고를 수 있어요.
         </p>
 
+        <p className="coach-public-privacy">입력하신 일정은 교육 배정에만 쓰입니다. 코치님만 보고 고치실 수 있습니다 :)</p>
+
         <section className="coach-public-layout">
           <section className="coach-public-calendar-card">
             <div className="coach-public-month-nav">

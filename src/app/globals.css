@@ -3864,6 +3864,13 @@ td span {
   padding: 12px 16px;
 }
 
+.coach-public-privacy {
+  color: #78909c;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: -12px 0 20px;
+}
+
 .coach-public-tags {
   display: flex;
   flex-wrap: wrap;
