@@ -3865,10 +3865,29 @@ td span {
 }
 
 .coach-public-privacy {
+  margin: -12px 0 20px;
+}
+
+.coach-public-privacy p {
   color: #78909c;
   font-size: 12px;
   line-height: 1.6;
-  margin: -12px 0 20px;
+  margin: 0 0 8px;
+}
+
+.coach-public-consent {
+  align-items: flex-start;
+  color: #455a64;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.coach-public-consent input {
+  margin-top: 2px;
 }
 
 .coach-public-tags {

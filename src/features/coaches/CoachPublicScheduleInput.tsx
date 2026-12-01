@@ -66,6 +66,8 @@ export function CoachPublicScheduleInput() {
   const [slotKeys, setSlotKeys] = useState<Set<string>>(new Set());
   // 코치가 '불가능'으로 막은 날짜들(하루 통째). 가능 슬롯과 상호배타 — 한 날은 가능 또는 불가능 중 하나.
   const [unavailableDates, setUnavailableDates] = useState<Set<string>>(new Set());
+  // 개인정보 수집·이용 동의(필수). 체크해야 저장할 수 있다. 매 접속마다 명시 동의로 받는다.
+  const [consented, setConsented] = useState(false);
   const [confirmed, setConfirmed] = useState<EngagementScheduleEntry[]>([]);
   // 매니저가 확정 이전에 잡아둔 예약(날짜+예약 매니저). 코치는 '예약됨'으로 보기만 하고 그 날엔 가용을 못 고친다.
   const [reservations, setReservations] = useState<{ date: string; reservedByName: string; reservedByEmail: string }[]>([]);
@@ -500,7 +502,7 @@ export function CoachPublicScheduleInput() {
   }
 
   async function save() {
-    if (!token) return;
+    if (!token || !consented) return; // 개인정보 수집·이용 동의 없이는 저장하지 않는다.
     setSaving(true);
     setError(null);
     const response = await fetch(`/api/coach/schedule/${yearMonth}`, {
@@ -547,7 +549,7 @@ export function CoachPublicScheduleInput() {
             </div>
           </div>
           <div className="coach-public-save">
-            <button className={dirty ? "dirty" : ""} disabled={saving} onClick={save} type="button">
+            <button className={dirty ? "dirty" : ""} disabled={saving || !consented} onClick={save} type="button">
               {saving ? "저장 중" : dirty ? "저장하기" : saved ? "저장됨" : "저장"}
             </button>
             {dirty && !saving ? <span>저장 전 변경 있음</span> : null}
@@ -578,7 +580,13 @@ export function CoachPublicScheduleInput() {
           날짜는 눌러서, 또는 쓸어서 여러 날을 한 번에 고를 수 있어요.
         </p>
 
-        <p className="coach-public-privacy">입력하신 가능·불가능 일정은 교육 배정에만 쓰이며, 코치님만 보고 고치실 수 있습니다. 개인정보 수집·이용에 동의하시는 코치님만 입력해 주세요 :)</p>
+        <div className="coach-public-privacy">
+          <p>입력하신 가능·불가능 일정은 교육 배정 목적으로만 활용되며, 해당 기수(또는 계약) 종료 시 지체 없이 파기됩니다. 본 일정은 코치님과 운영 담당자만 열람할 수 있습니다. 수집에 동의하지 않으실 권리가 있으나, 미동의 시 실습 코칭 배정이 제한될 수 있습니다.</p>
+          <label className="coach-public-consent">
+            <input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" />
+            <span>(필수) 교육 일정 배정을 위한 가능·불가능 일정 수집·이용에 동의합니다.</span>
+          </label>
+        </div>
 
         <section className="coach-public-layout">
           <section className="coach-public-calendar-card">
@@ -809,7 +817,7 @@ export function CoachPublicScheduleInput() {
 
         {dirty ? (
           <div className="coach-public-savebar">
-            <button disabled={saving} onClick={save} type="button">
+            <button disabled={saving || !consented} onClick={save} type="button">
               {saving ? "저장 중..." : "저장하기"}
             </button>
           </div>
