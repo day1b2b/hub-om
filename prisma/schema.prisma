@@ -705,7 +705,8 @@ model CoachSchedule {
   coachId          String   @map("coach_id") @db.Uuid
   date             DateTime @db.Date
   // "available"=가능 시간대, "unavailable"=코치가 막은 '불가능 날'(시간은 00:00 자리값, kind로만 구분).
-  kind             String   @default("available")
+  // nullable: 기존 행·문서는 kind 없이 null(=가능으로 읽음). Mongo 계약(nullable)과 일치시킨다.
+  kind             String?  @default("available")
   startTime        String   @map("start_time")
   endTime          String   @map("end_time")
   updatedAt        DateTime @updatedAt @map("updated_at")
