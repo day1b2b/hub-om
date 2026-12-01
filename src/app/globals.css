@@ -3994,8 +3994,18 @@ td span {
   padding: 3px 5px;
 }
 
+/* 불가능은 코치가 직접 막은 날 — 선택해서 풀 수 있으니 커서는 막지 않는다. */
+.coach-public-day.unavailable {
+  background: #eceff1;
+  color: #78909c;
+  display: flex;
+  overflow: hidden;
+  padding: 3px 5px;
+}
+
 .coach-public-day-confirmed,
-.coach-public-day-reserved {
+.coach-public-day-reserved,
+.coach-public-day-unavailable {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -4069,6 +4079,20 @@ td span {
 .coach-public-legend i.reserved {
   background: #fff1dd;
   border-color: #fde0bb;
+}
+
+.coach-public-legend i.unavailable {
+  background: #eceff1;
+  border-color: #cfd8dc;
+}
+
+.coach-public-periods-foot-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.coach-public-unavailable-btn {
+  color: #607d8b;
 }
 
 .coach-public-section-title {

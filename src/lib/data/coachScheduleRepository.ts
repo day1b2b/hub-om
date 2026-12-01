@@ -1,5 +1,9 @@
+/** "available"=가능 시간대 / "unavailable"=코치가 막은 '불가능 날'(하루 통째, 시간은 00:00 자리값). */
+export type CoachScheduleKind = "available" | "unavailable";
 /** Dates are UTC calendar strings; timestamps are ISO strings. Authorization stays at the route boundary. */
-export interface CoachScheduleEntry { date: string; startTime: string; endTime: string }
+interface CoachTimeBlock { date: string; startTime: string; endTime: string }
+/** 코치 본인 가용 입력. kind=available은 가능 시간대, unavailable은 막은 '불가능 날'. */
+export interface CoachScheduleEntry extends CoachTimeBlock { kind: CoachScheduleKind }
 export interface CoachScheduleItem extends CoachScheduleEntry { id: string }
 export interface CoachScheduleEngagement {
   id: string;
@@ -10,7 +14,7 @@ export interface CoachScheduleEngagement {
   endTime: string | null;
   status: string;
 }
-export interface CoachEngagementScheduleItem extends CoachScheduleEntry { courseName: string; status: string }
+export interface CoachEngagementScheduleItem extends CoachTimeBlock { courseName: string; status: string }
 export interface CoachMonthSchedules {
   schedules: CoachScheduleItem[];
   engagements: CoachScheduleEngagement[];

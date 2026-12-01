@@ -704,6 +704,8 @@ model CoachSchedule {
   sourceScheduleId String   @unique @map("source_schedule_id")
   coachId          String   @map("coach_id") @db.Uuid
   date             DateTime @db.Date
+  // "available"=가능 시간대, "unavailable"=코치가 막은 '불가능 날'(시간은 00:00 자리값, kind로만 구분).
+  kind             String   @default("available")
   startTime        String   @map("start_time")
   endTime          String   @map("end_time")
   updatedAt        DateTime @updatedAt @map("updated_at")

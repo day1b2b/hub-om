@@ -30,7 +30,7 @@ hook.deregister();
 
 const uri = process.env.MONGODB_COACH_SCHEDULE_TEST_URI;
 const month = "2099-12";
-const entry = { date: "2099-12-10", startTime: "09:00", endTime: "12:00" };
+const entry = { date: "2099-12-10", startTime: "09:00", endTime: "12:00", kind: "available" as const };
 function request(path: string, method = "GET", body?: unknown) {
   return new Request(`https://example.invalid${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) });
 }
@@ -129,7 +129,7 @@ test("actual coach schedule/reservation handlers against an isolated Mongo repli
         const response = await selfRoute.GET(selfRequest("synthetic-schedule-token"), monthContext());
         assert.equal(response.status, 200); assert.ok(response.headers.get("X-Request-Id"));
         const payload = await response.json();
-        assert.deepEqual(payload.schedules, [{ id: initial.id, date: "2099-12-01", startTime: "09:00", endTime: "10:00" }]);
+        assert.deepEqual(payload.schedules, [{ id: initial.id, date: "2099-12-01", startTime: "09:00", endTime: "10:00", kind: "available" }]);
         assert.equal(payload.lastSavedAt, previousTime.toISOString());
         assert.equal(payload.engagements.length, 4);
         assert.deepEqual(payload.engagementSchedules.map((row: { status: string }) => row.status), ["scheduled", "in_progress", "completed"]);

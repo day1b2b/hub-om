@@ -97,7 +97,7 @@ test("cancellation only selects the caller's active bookings and changes no conf
 });
 
 test("monthly replacement stays within one transaction, preserves access time and propagates log failure", async () => {
-  const entries = [{ date: "2024-02-29", startTime: "09:00", endTime: "12:00" }];
+  const entries = [{ date: "2024-02-29", startTime: "09:00", endTime: "12:00", kind: "available" as const }];
   let deletion: unknown;
   let inserted: Array<{ sourceScheduleId: string; coachId: string; date: Date; startTime: string; endTime: string }> = [];
   let failLog = false;
@@ -114,7 +114,7 @@ test("monthly replacement stays within one transaction, preserves access time an
   const repository = new PrismaCoachScheduleRepository();
   await repository.replaceCoachMonth(coachId, "2024-02", entries);
   assert.deepEqual(deletion, { where: { coachId, date: { gte: date("2024-02-01"), lte: date("2024-02-29") } } });
-  assert.deepEqual(inserted, [{ sourceScheduleId: `hub:${coachId}:2024-02:0:2024-02-29:09:00:12:00`, coachId, date: date("2024-02-29"), startTime: "09:00", endTime: "12:00" }]);
+  assert.deepEqual(inserted, [{ sourceScheduleId: `hub:${coachId}:2024-02:0:2024-02-29:09:00:12:00`, coachId, date: date("2024-02-29"), kind: "available", startTime: "09:00", endTime: "12:00" }]);
   assert.deepEqual(Object.keys(logs[0].update), ["lastEditedAt"]);
   assert.ok(logs[0].create.accessedAt instanceof Date);
   assert.equal(logs[0].create.accessedAt, logs[0].create.lastEditedAt);
@@ -144,7 +144,7 @@ test("coach reads retain date/status DTOs, lastSaved fallback and access-only lo
   const repository = new PrismaCoachScheduleRepository();
   const result = await repository.getCoachMonth(coachId, "2026-10");
   assert.deepEqual(result, {
-    schedules: [{ id: "schedule", date: "2026-10-01", startTime: "09:00", endTime: "12:00" }],
+    schedules: [{ id: "schedule", date: "2026-10-01", startTime: "09:00", endTime: "12:00", kind: "available" }],
     engagements: [{ id: "engagement", courseName: "Synthetic course", startDate: "2026-10-01", endDate: "2026-10-03", startTime: null, endTime: null, status: "in_progress" }],
     engagementSchedules: [{ date: "2026-10-01", startTime: "09:00", endTime: "12:00", courseName: "Synthetic course", status: "in_progress" }],
     reservations: [{ date: "2026-10-05", reservedByName: "Synthetic manager", reservedByEmail: "manager@example.invalid" }],
