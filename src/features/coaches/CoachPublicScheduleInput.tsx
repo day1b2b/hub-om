@@ -145,7 +145,21 @@ export function CoachPublicScheduleInput() {
     };
   }, []);
 
-  const loadData = useCallback(async () => {
+  // 코치 프로필(이름·분야·근무형태)은 월과 무관하다. 월을 바꿀 때마다 /api/coach/me를 다시 부르면
+  // 매번 새 DB 연결·조회가 더해져 느려지므로, 프로필은 토큰이 준비되면 한 번만 불러온다.
+  const loadProfile = useCallback(async () => {
+    if (!tokenReady || !token) return;
+    const response = await fetch(`/api/coach/me`, { headers: { authorization: `Bearer ${token}` } });
+    if (!response.ok) {
+      setError("코치 정보를 불러오지 못했습니다.");
+      return;
+    }
+    const meData = (await response.json()) as { coach: CoachInfo };
+    setCoach(meData.coach);
+  }, [token, tokenReady]);
+
+  // 달력 데이터(가능·불가능·확정·예약)는 월마다 다르므로 월이 바뀔 때마다 이 월치만 다시 불러온다.
+  const loadSchedule = useCallback(async () => {
     if (!tokenReady) return;
     if (!token) {
       setError("유효한 접속 링크가 아닙니다.");
@@ -156,27 +170,21 @@ export function CoachPublicScheduleInput() {
     setLoading(true);
     setError(null);
 
-    const headers = { authorization: `Bearer ${token}` };
-    const [meResponse, scheduleResponse] = await Promise.all([
-      fetch(`/api/coach/me`, { headers }),
-      fetch(`/api/coach/schedule/${yearMonth}`, { headers })
-    ]);
+    const response = await fetch(`/api/coach/schedule/${yearMonth}`, { headers: { authorization: `Bearer ${token}` } });
 
-    if (!meResponse.ok || !scheduleResponse.ok) {
+    if (!response.ok) {
       setError("코치 정보를 불러오지 못했습니다.");
       setLoading(false);
       return;
     }
 
-    const meData = (await meResponse.json()) as { coach: CoachInfo };
-    const scheduleData = (await scheduleResponse.json()) as {
+    const scheduleData = (await response.json()) as {
       schedules: ScheduleSlot[];
       engagementSchedules: EngagementScheduleEntry[];
       reservations?: { date: string; reservedByName: string; reservedByEmail: string }[];
       lastSavedAt: string | null;
     };
 
-    setCoach(meData.coach);
     setSlotKeys(schedulesToSlotKeys(scheduleData.schedules));
     setUnavailableDates(new Set(scheduleData.schedules.filter((item) => item.kind === "unavailable").map((item) => item.date)));
     // 저장 목록(내가 넣은 가능 일정)엔 가능한 날만 — 불가능 날은 달력에만 표시한다.
@@ -191,10 +199,16 @@ export function CoachPublicScheduleInput() {
   }, [token, yearMonth, tokenReady]);
 
   useEffect(() => {
-    // Data fetching is the external synchronization this screen needs on token/month changes.
+    // 프로필은 토큰 준비 시 1회만 동기화한다(월 변경과 무관).
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadData();
-  }, [loadData]);
+    void loadProfile();
+  }, [loadProfile]);
+
+  useEffect(() => {
+    // 달력 데이터는 토큰·월이 바뀔 때 다시 동기화한다.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadSchedule();
+  }, [loadSchedule]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -550,7 +564,7 @@ export function CoachPublicScheduleInput() {
 
     setSaved(true);
     setLastSavedAt(new Date().toISOString());
-    await loadData();
+    await loadSchedule();
     return true;
   }
 
@@ -558,7 +572,9 @@ export function CoachPublicScheduleInput() {
   const detailItems = detailDate ? confirmed.filter((item) => item.date === detailDate) : [];
   const detailReservation = detailDate ? reservedByDate.get(detailDate) : undefined;
 
-  if (loading) {
+  // 첫 진입 땐 프로필(coach)과 이번 달 일정이 모두 올 때까지 전체 스피너를 유지한다.
+  // (프로필과 일정은 병렬로 불러오므로, 둘 중 하나만 먼저 와도 화면을 비워둔다.)
+  if (loading || (!coach && !error)) {
     return <main className="coach-public-shell"><p>불러오는 중...</p></main>;
   }
 
