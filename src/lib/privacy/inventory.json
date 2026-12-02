@@ -277,6 +277,7 @@
     "sourceScheduleId": "operational",
     "coachId": "operational",
     "date": "operational",
+    "kind": "operational",
     "startTime": "operational",
     "endTime": "operational",
     "updatedAt": "operational"

@@ -3864,6 +3864,32 @@ td span {
   padding: 12px 16px;
 }
 
+.coach-public-privacy {
+  margin: -12px 0 20px;
+}
+
+.coach-public-privacy p {
+  color: #78909c;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 8px;
+}
+
+.coach-public-consent {
+  align-items: flex-start;
+  color: #455a64;
+  cursor: pointer;
+  display: flex;
+  font-size: 13px;
+  font-weight: 700;
+  gap: 8px;
+  line-height: 1.5;
+}
+
+.coach-public-consent input {
+  margin-top: 2px;
+}
+
 .coach-public-tags {
   display: flex;
   flex-wrap: wrap;
@@ -3994,8 +4020,18 @@ td span {
   padding: 3px 5px;
 }
 
+/* 불가능은 코치가 직접 막은 날 — 선택해서 풀 수 있으니 커서는 막지 않는다. */
+.coach-public-day.unavailable {
+  background: #eceff1;
+  color: #78909c;
+  display: flex;
+  overflow: hidden;
+  padding: 3px 5px;
+}
+
 .coach-public-day-confirmed,
-.coach-public-day-reserved {
+.coach-public-day-reserved,
+.coach-public-day-unavailable {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -4069,6 +4105,20 @@ td span {
 .coach-public-legend i.reserved {
   background: #fff1dd;
   border-color: #fde0bb;
+}
+
+.coach-public-legend i.unavailable {
+  background: #eceff1;
+  border-color: #cfd8dc;
+}
+
+.coach-public-periods-foot-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.coach-public-unavailable-btn {
+  color: #607d8b;
 }
 
 .coach-public-section-title {

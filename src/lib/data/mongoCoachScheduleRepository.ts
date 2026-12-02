@@ -16,7 +16,7 @@ type Options = MongoOperationOptions & { allowShadowWrites: true };
 const activeIndex: IndexDescription = { name: "runtime_active_reservation", key: { coachId: 1, date: 1 }, unique: true, partialFilterExpression: { cancelledAt: null } };
 const day = (value: unknown) => (value as Date).toISOString().slice(0, 10);
 const instant = (value: unknown) => value instanceof Date ? value.toISOString() : null;
-const scheduleDto = (row: MongoRow) => ({ id: row.id as string, date: day(row.date), startTime: row.startTime as string, endTime: row.endTime as string });
+const scheduleDto = (row: MongoRow) => ({ id: row.id as string, date: day(row.date), startTime: row.startTime as string, endTime: row.endTime as string, kind: (row.kind as string) === "unavailable" ? "unavailable" as const : "available" as const });
 const bySchedule = (a: MongoRow, b: MongoRow) => (a.date as Date).getTime() - (b.date as Date).getTime() || String(a.startTime).localeCompare(String(b.startTime));
 const nextTime = (previous: unknown) => new Date(Math.max(Date.now(), previous instanceof Date ? previous.getTime() + 1 : 0));
 
@@ -157,7 +157,7 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
       await this.store.collection("CoachSchedule").deleteMany({ coachId, date: { $gte: start, $lte: end } }, { session });
       for (const row of previous) await this.audit("CoachSchedule", row, null, session);
       for (const [index, entry] of parsed.value.entries()) {
-        await this.write("CoachSchedule", { id: randomUUID(), sourceScheduleId: `hub:${coachId}:${yearMonth}:${index}:${entry.date}:${entry.startTime}:${entry.endTime}`, coachId, date: new Date(`${entry.date}T00:00:00.000Z`), startTime: entry.startTime, endTime: entry.endTime, updatedAt: now }, null, session);
+        await this.write("CoachSchedule", { id: randomUUID(), sourceScheduleId: `hub:${coachId}:${yearMonth}:${index}:${entry.date}:${entry.startTime}:${entry.endTime}`, coachId, date: new Date(`${entry.date}T00:00:00.000Z`), kind: entry.kind, startTime: entry.startTime, endTime: entry.endTime, updatedAt: now }, null, session);
       }
       await this.write("CoachScheduleAccessLog", { id: randomUUID(), coachId, yearMonth, accessedAt: now, ...log, lastEditedAt: now }, log, session);
     });

@@ -2729,6 +2729,13 @@
         "uuid": false,
         "dateOnly": true
       },
+      "kind": {
+        "type": "String",
+        "nullable": true,
+        "list": false,
+        "uuid": false,
+        "dateOnly": false
+      },
       "startTime": {
         "type": "String",
         "nullable": false,
