@@ -5,6 +5,13 @@ import { MongoOperationStore, operationMongoIndexes, operationMongoValidator, OP
 import { assertMongo, MongoOperationError, stableMongoValue } from "./mongoOperationPrimitives";
 
 /**
+ * Models this tool may add nullable fields to. OPERATION_MODELS plus coach read-store collections that the
+ * operation-pages runtime strict-validates (so a contract field addition there needs the same cutover), e.g.
+ * CoachSchedule. The apply/inspect/restore logic is model-agnostic; this list is the safety scope.
+ */
+export const FIELD_ADDITION_MODELS: readonly string[] = [...OPERATION_MODELS, "CoachSchedule"];
+
+/**
  * Nullable field additions to one operation collection (e.g. #762 adding business info fields to Company).
  * The running build only knows the deployed contract, so the next build's validator and indexes travel as a
  * one-line token made by `--emit-field-addition` from the next build. The token is accepted only when it is an
@@ -106,14 +113,14 @@ function digestOf(model: string, validator: Document, indexes: IndexDescription[
 }
 
 export function encodeFieldAdditionTarget(model: string, validator: Document, indexes: IndexDescription[]): { model: string; digest: string; token: string } {
-  assertMongo((OPERATION_MODELS as readonly string[]).includes(model), "UNKNOWN_OPERATION_MODEL");
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
   const token = gzipSync(Buffer.from(JSON.stringify({ v: 1, model, validator, indexes }))).toString("base64url");
   return { model, digest: digestOf(model, validator, indexes), token };
 }
 
 /** Run from the build that carries the next contract. Needs no database. */
 export function emitFieldAdditionTarget(model: string): { model: string; digest: string; token: string } {
-  assertMongo((OPERATION_MODELS as readonly string[]).includes(model), "UNKNOWN_OPERATION_MODEL");
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
   return encodeFieldAdditionTarget(model, operationMongoValidator(model), operationMongoIndexes(model));
 }
 
@@ -133,7 +140,7 @@ export function parseFieldAdditionTarget(token: string): FieldAdditionTarget {
       && isPlainObject(index.key) && Object.values(index.key).every(direction => direction === 1 || direction === -1)
       && (index.unique === undefined || typeof index.unique === "boolean") && (index.partialFilterExpression === undefined || isPlainObject(index.partialFilterExpression))), "INVALID_FIELD_ADDITION_TOKEN");
   const { model, validator, indexes } = parsed as { model: string; validator: Document; indexes: IndexDescription[] };
-  assertMongo((OPERATION_MODELS as readonly string[]).includes(model), "UNKNOWN_OPERATION_MODEL");
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
   return { model, validator, indexes, digest: digestOf(model, validator, indexes) };
 }
 
@@ -182,7 +189,7 @@ export interface FieldAdditionPlan {
 
 /** Read-only. Refuses unless the target is an addition to the deployed contract and the stored validator is one of the two. */
 export async function inspectFieldAddition(options: MongoOperationOptions, target: FieldAdditionTarget): Promise<FieldAdditionPlan> {
-  const store = new MongoOperationStore(options);
+  const store = new MongoOperationStore(options, [target.model]);
   const comparison = compareFieldAddition(operationMongoValidator(target.model), target.validator);
   assertMongo(comparison.kind === "addition", "VALIDATOR_CHANGE_NOT_FIELD_ADDITION");
   const stored = await storedOptions(store, target.model);
@@ -210,7 +217,7 @@ export async function applyFieldAddition(options: MongoOperationOptions & { allo
   const plan = await inspectFieldAddition(options, target);
   assertMongo(!plan.nonconformingSample, "EXISTING_DOCUMENTS_POLICY_MISMATCH");
   if (plan.state === "applied") return { outcome: "already-applied", filled: 0, indexesCreated: [] };
-  const store = new MongoOperationStore(options);
+  const store = new MongoOperationStore(options, [target.model]);
   const collection = store.collection(target.model);
   const indexes = await missingIndexes(store, target.model, target.indexes, plan.fields);
   if (indexes.length) await collection.createIndexes(indexes, { collation: { locale: "simple" } });
@@ -223,8 +230,8 @@ export async function applyFieldAddition(options: MongoOperationOptions & { allo
 
 /** Read-only. True when the stored validator of `model` is a field addition on top of the deployed contract. */
 export async function storedValidatorIsFieldAddition(options: MongoOperationOptions, model: string): Promise<boolean> {
-  assertMongo((OPERATION_MODELS as readonly string[]).includes(model), "UNKNOWN_OPERATION_MODEL");
-  const stored = await storedOptions(new MongoOperationStore(options), model);
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
+  const stored = await storedOptions(new MongoOperationStore(options, [model]), model);
   return compareFieldAddition(operationMongoValidator(model), stored?.validator).kind === "addition";
 }
 
@@ -237,8 +244,8 @@ export async function storedValidatorIsFieldAddition(options: MongoOperationOpti
  */
 export async function restoreFieldAddition(options: MongoOperationOptions & { allowShadowWrites: true }, model: string): Promise<{ outcome: "restored" | "already-deployed"; fields: string[]; cleared: number }> {
   assertMongo(options.allowShadowWrites === true, "SHADOW_WRITE_GATE");
-  assertMongo((OPERATION_MODELS as readonly string[]).includes(model), "UNKNOWN_OPERATION_MODEL");
-  const store = new MongoOperationStore(options);
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
+  const store = new MongoOperationStore(options, [model]);
   const deployed = operationMongoValidator(model);
   const collection = store.collection(model);
   const stored = await storedOptions(store, model);
