@@ -317,7 +317,7 @@ export function OperationDetail({
             <div className="section-title">
               <h2>회차 목록</h2>
               <div className="course-sessions-header-actions">
-                <SatisfactionAnalysisButton />
+                <SatisfactionAnalysisButton courseId={operation.courseId} />
                 <AddRoundButton
                   baseCoach={operation.coach}
                   baseInstructors={operation.instructors}
