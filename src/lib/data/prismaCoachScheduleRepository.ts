@@ -124,7 +124,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
       await lockPrismaCoach(tx, coachId);
       const coach = await tx.coach.findUnique({ where: { id: coachId }, select: { id: true, deletedAt: true } });
       if (!coach || coach.deletedAt) return null;
-      // 만료된(미확정·7일 경과) 활성 예약은 취소해 재예약을 허용한다. 이후 '이미 있음'은 신선한 예약만 본다.
+      // 만료된(미확정·3영업일 경과) 활성 예약은 취소해 재예약을 허용한다. 이후 '이미 있음'은 신선한 예약만 본다.
       await tx.coachDayReservation.updateMany({
         where: { coachId, date: { in: validDates.map(toDbDate) }, cancelledAt: null, createdAt: { lt: reservationActiveSince(new Date()) } },
         data: { cancelledAt: new Date() }

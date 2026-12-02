@@ -40,7 +40,7 @@ test("reservation responses retain actual owners and input order; only missing d
     coachDayReservation: {
       async updateMany(args: { where: { cancelledAt: null; createdAt: { lt: Date } } }) {
         state.assertActive(); state.events.push("expire");
-        assert.equal(args.where.cancelledAt, null); assert.ok(args.where.createdAt.lt instanceof Date); // 만료된(미확정·7일 경과) 예약 취소
+        assert.equal(args.where.cancelledAt, null); assert.ok(args.where.createdAt.lt instanceof Date); // 만료된(미확정·3영업일 경과) 예약 취소
       },
       async findMany(args: { where: { coachId: string; date: { in: Date[] }; cancelledAt: null } }) {
         state.assertActive(); state.events.push("read"); assert.equal(args.where.cancelledAt, null);

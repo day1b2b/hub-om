@@ -170,7 +170,7 @@ export class MongoCoachScheduleRepository implements CoachScheduleRepository {
       if (!await this.coach(coachId, session)) return null;
       const now = new Date(), cutoff = reservationActiveSince(now);
       const rows = await this.store.scan("CoachDayReservation", { coachId, date: { $in: parsed.map(value => new Date(`${value}T00:00:00.000Z`)) }, cancelledAt: null }, session);
-      // 만료된(미확정·7일 경과) 활성 예약은 취소해 유니크 슬롯을 비우고 재예약을 허용한다. 신선한 예약만 '이미 있음'으로 본다.
+      // 만료된(미확정·3영업일 경과) 활성 예약은 취소해 유니크 슬롯을 비우고 재예약을 허용한다. 신선한 예약만 '이미 있음'으로 본다.
       for (const row of rows) if ((row.createdAt as Date) < cutoff) await this.write("CoachDayReservation", { ...row, cancelledAt: now }, row, session);
       const byDate = new Map(rows.filter(row => !((row.createdAt as Date) < cutoff)).map(row => [day(row.date), row]));
       for (const value of parsed) {
