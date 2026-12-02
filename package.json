@@ -66,6 +66,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "hasown": "2.0.2",
     "postcss": "8.5.15"
   },
