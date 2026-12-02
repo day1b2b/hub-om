@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { holidayName } from "../dashboard/holidays";
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"] as const;
 
 const ALL_SLOTS = Array.from({ length: 28 }, (_, index) => {
   const totalMinutes = 8 * 60 + index * 30;
@@ -37,6 +40,7 @@ interface ScheduleSlot {
   date: string;
   startTime: string;
   endTime: string;
+  kind?: "available" | "unavailable";
 }
 
 interface EngagementScheduleEntry {
@@ -61,8 +65,14 @@ export function CoachPublicScheduleInput() {
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set());
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
+  // 기간 선택 시 포함할 요일(0=일~6=토). 비어 있으면 모든 요일을 넣는다.
+  const [rangeWeekdays, setRangeWeekdays] = useState<Set<number>>(new Set());
   const [coach, setCoach] = useState<CoachInfo | null>(null);
   const [slotKeys, setSlotKeys] = useState<Set<string>>(new Set());
+  // 코치가 '불가능'으로 막은 날짜들(하루 통째). 가능 슬롯과 상호배타 — 한 날은 가능 또는 불가능 중 하나.
+  const [unavailableDates, setUnavailableDates] = useState<Set<string>>(new Set());
+  // 개인정보 수집·이용 동의(필수). 체크해야 저장할 수 있다. 매 접속마다 명시 동의로 받는다.
+  const [consented, setConsented] = useState(false);
   const [confirmed, setConfirmed] = useState<EngagementScheduleEntry[]>([]);
   // 매니저가 확정 이전에 잡아둔 예약(날짜+예약 매니저). 코치는 '예약됨'으로 보기만 하고 그 날엔 가용을 못 고친다.
   const [reservations, setReservations] = useState<{ date: string; reservedByName: string; reservedByEmail: string }[]>([]);
@@ -76,6 +86,8 @@ export function CoachPublicScheduleInput() {
   const [savedDates, setSavedDates] = useState<string[]>([]);
   // 저장 목록에서 체크한 날짜들(선택 삭제용).
   const [checkedDates, setCheckedDates] = useState<Set<string>>(new Set());
+  // 확정·예약일을 눌렀을 때 상세(그 날 과정·시간·상태)를 보여줄 날짜. null이면 닫힘.
+  const [detailDate, setDetailDate] = useState<string | null>(null);
 
   useEffect(() => {
     // 주소창 토큰·세션 저장이라는 외부 시스템과 마운트 때 1회 동기화한다.
@@ -166,7 +178,9 @@ export function CoachPublicScheduleInput() {
 
     setCoach(meData.coach);
     setSlotKeys(schedulesToSlotKeys(scheduleData.schedules));
-    setSavedDates([...new Set(scheduleData.schedules.map((item) => item.date))].sort());
+    setUnavailableDates(new Set(scheduleData.schedules.filter((item) => item.kind === "unavailable").map((item) => item.date)));
+    // 저장 목록(내가 넣은 가능 일정)엔 가능한 날만 — 불가능 날은 달력에만 표시한다.
+    setSavedDates([...new Set(scheduleData.schedules.filter((item) => item.kind !== "unavailable").map((item) => item.date))].sort());
     setCheckedDates(new Set());
     setConfirmed(scheduleData.engagementSchedules);
     setReservations(scheduleData.reservations ?? []);
@@ -338,12 +352,22 @@ export function CoachPublicScheduleInput() {
     const cursor = new Date(`${start}T00:00:00`);
     const stop = new Date(`${end}T00:00:00`);
     while (cursor <= stop) {
-      dates.push(formatDate(cursor));
+      // 요일 필터: 고른 요일이 없으면 전체, 있으면 그 요일만 넣는다.
+      if (rangeWeekdays.size === 0 || rangeWeekdays.has(cursor.getDay())) dates.push(formatDate(cursor));
       cursor.setDate(cursor.getDate() + 1);
     }
     setSelectedDates((previous) => {
       const next = new Set(previous);
       for (const date of dates) if (!lockedByDate.has(date)) next.add(date); // 확정·예약일 제외
+      return next;
+    });
+  }
+
+  function toggleRangeWeekday(weekday: number) {
+    setRangeWeekdays((previous) => {
+      const next = new Set(previous);
+      if (next.has(weekday)) next.delete(weekday);
+      else next.add(weekday);
       return next;
     });
   }
@@ -365,6 +389,25 @@ export function CoachPublicScheduleInput() {
       }
       return next;
     });
+    // 가능 시간대를 넣으면 그 날의 '불가능' 표시는 해제한다(가능·불가능 상호배타).
+    setUnavailableDates((previous) => {
+      const next = new Set(previous);
+      for (const date of dates) next.delete(date);
+      return next;
+    });
+    setSaved(false);
+    setDirty(true);
+  }
+
+  // 고른 날들을 '불가능'으로 표시한다(하루 통째). 그 날의 가능 슬롯은 지운다(상호배타).
+  function markSelectedUnavailable() {
+    if (selectedDates.size === 0) return;
+    setSlotKeys((previous) => {
+      const next = new Set<string>();
+      for (const key of previous) if (!selectedDates.has(key.split("|")[0])) next.add(key);
+      return next;
+    });
+    setUnavailableDates((previous) => new Set([...previous, ...selectedDates]));
     setSaved(false);
     setDirty(true);
   }
@@ -376,6 +419,12 @@ export function CoachPublicScheduleInput() {
       for (const key of previous) {
         if (!selectedDates.has(key.split("|")[0])) next.add(key);
       }
+      return next;
+    });
+    // 비우기는 그 날의 가능·불가능을 모두 지운다 → 미입력 상태로.
+    setUnavailableDates((previous) => {
+      const next = new Set(previous);
+      for (const date of selectedDates) next.delete(date);
       return next;
     });
     setSaved(false);
@@ -460,8 +509,16 @@ export function CoachPublicScheduleInput() {
     setCheckedDates(checked ? new Set(dates) : new Set());
   }
 
-  function goToMonth(offset: number) {
-    if (dirty && !window.confirm("저장하지 않은 일정이 있어요. 저장하지 않고 이동할까요?")) return;
+  async function goToMonth(offset: number) {
+    // 달 이동 시 마찰 없이: 변경이 있으면 자동 저장하고 넘어간다(동의 전이면 저장 못 하니 확인만 받는다).
+    if (dirty) {
+      if (consented) {
+        const ok = await save();
+        if (!ok) return; // 저장 실패 시 이동하지 않는다(에러는 save가 표시).
+      } else if (!window.confirm("동의 전이라 저장할 수 없어요. 저장하지 않고 이동할까요?")) {
+        return;
+      }
+    }
     const nextYearMonth = shiftMonth(yearMonth, offset);
     setYearMonth(nextYearMonth);
     setSelectedDates(new Set());
@@ -469,8 +526,8 @@ export function CoachPublicScheduleInput() {
     setRangeEnd("");
   }
 
-  async function save() {
-    if (!token) return;
+  async function save(): Promise<boolean> {
+    if (!token || !consented) return false; // 개인정보 수집·이용 동의 없이는 저장하지 않는다.
     setSaving(true);
     setError(null);
     const response = await fetch(`/api/coach/schedule/${yearMonth}`, {
@@ -479,19 +536,27 @@ export function CoachPublicScheduleInput() {
         authorization: `Bearer ${token}`,
         "content-type": "application/json"
       },
-      body: JSON.stringify({ schedules: slotKeysToSchedules(slotKeys) })
+      body: JSON.stringify({ schedules: [
+        ...slotKeysToSchedules(slotKeys),
+        ...[...unavailableDates].map((date) => ({ date, startTime: "00:00", endTime: "00:00", kind: "unavailable" as const }))
+      ] })
     });
 
     setSaving(false);
     if (!response.ok) {
       setError("저장하지 못했습니다. 잠시 후 다시 시도해주세요.");
-      return;
+      return false;
     }
 
     setSaved(true);
     setLastSavedAt(new Date().toISOString());
     await loadData();
+    return true;
   }
+
+  // 상세 팝업에 보여 줄 그 날 확정 과정과 예약(있으면). 데이터는 이미 로드된 것만 쓴다(추가 호출 없음).
+  const detailItems = detailDate ? confirmed.filter((item) => item.date === detailDate) : [];
+  const detailReservation = detailDate ? reservedByDate.get(detailDate) : undefined;
 
   if (loading) {
     return <main className="coach-public-shell"><p>불러오는 중...</p></main>;
@@ -514,7 +579,7 @@ export function CoachPublicScheduleInput() {
             </div>
           </div>
           <div className="coach-public-save">
-            <button className={dirty ? "dirty" : ""} disabled={saving} onClick={save} type="button">
+            <button className={dirty ? "dirty" : ""} disabled={saving || !consented} onClick={save} type="button">
               {saving ? "저장 중" : dirty ? "저장하기" : saved ? "저장됨" : "저장"}
             </button>
             {dirty && !saving ? <span>저장 전 변경 있음</span> : null}
@@ -545,6 +610,14 @@ export function CoachPublicScheduleInput() {
           날짜는 눌러서, 또는 쓸어서 여러 날을 한 번에 고를 수 있어요.
         </p>
 
+        <div className="coach-public-privacy">
+          <p>입력하신 가능·불가능 일정과 투입 이력·평가는 교육 배정 목적으로만 활용되며, 수집일로부터 1년간 보관 후 지체 없이 파기됩니다(단, 교육 진행 시 최종 종료일로부터 1년 연장). 일정은 코치님과 운영 담당자만, 투입 이력·평가는 운영 담당자만 열람할 수 있습니다. 동의를 거부하실 수 있으나, 미동의 시 코칭 배정이 제한될 수 있습니다.</p>
+          <label className="coach-public-consent">
+            <input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" />
+            <span>(필수) 위 개인정보 수집·이용에 동의합니다.</span>
+          </label>
+        </div>
+
         <section className="coach-public-layout">
           <section className="coach-public-calendar-card">
             <div className="coach-public-month-nav">
@@ -565,22 +638,26 @@ export function CoachPublicScheduleInput() {
               {calendarCells(yearMonth).map((date, index) => {
                 if (!date) return <span aria-hidden="true" key={`empty-${index}`} />;
                 const day = Number(date.slice(-2));
+                const holiday = holidayName(new Date(`${date}T00:00:00`));
                 const isConfirmed = confirmedByDate.has(date);
                 const reservation = isConfirmed ? undefined : reservedByDate.get(date); // 확정이 예약보다 우선
                 const locked = isConfirmed || Boolean(reservation);
                 const course = confirmedCourseByDate.get(date);
                 const reservedBy = reservation?.reservedByName?.trim() || "예약됨";
+                const isUnavailable = !locked && unavailableDates.has(date); // 코치가 막은 날(확정·예약이 우선)
                 const className = [
                   "coach-public-day",
                   selectedDates.has(date) ? "selected" : "",
                   availableByDate.has(date) ? "available" : "",
                   isConfirmed ? "confirmed" : "",
-                  reservation ? "reserved" : ""
+                  reservation ? "reserved" : "",
+                  isUnavailable ? "unavailable" : "",
+                  holiday ? "holiday" : ""
                 ].filter(Boolean).join(" ");
                 return (
                   <button
                     aria-disabled={locked || undefined}
-                    aria-label={isConfirmed ? `${day}일 확정${course ? `: ${course.title}` : ""} · 선택 불가` : reservation ? `${day}일 예약: ${reservedBy} 매니저 · 선택 불가` : undefined}
+                    aria-label={isConfirmed ? `${day}일 확정${course ? `: ${course.title}` : ""} · 선택 불가` : reservation ? `${day}일 예약: ${reservedBy} 매니저 · 선택 불가` : isUnavailable ? `${day}일 불가능` : holiday ? `${day}일 ${holiday}` : undefined}
                     className={className}
                     data-date={date}
                     key={date}
@@ -590,6 +667,7 @@ export function CoachPublicScheduleInput() {
                         toggleDate(date);
                       }
                     }}
+                    onClick={locked ? () => setDetailDate(date) : undefined}
                     onPointerDown={() => startDateDrag(date)}
                     title={isConfirmed && course ? `${course.title} · 확정 · 선택 불가` : reservation ? `${reservedBy} 매니저가 예약 · 선택 불가` : undefined}
                     type="button"
@@ -610,6 +688,19 @@ export function CoachPublicScheduleInput() {
                         </span>
                         <span className="coach-public-day-course">{reservedBy}</span>
                       </span>
+                    ) : isUnavailable ? (
+                      <span className="coach-public-day-unavailable">
+                        <span className="coach-public-day-top">
+                          <span>{day}</span>
+                          <span aria-hidden="true">🚫</span>
+                        </span>
+                        <span className="coach-public-day-course">불가능</span>
+                      </span>
+                    ) : holiday ? (
+                      <span className="coach-public-day-holiday">
+                        <span>{day}</span>
+                        <span className="coach-public-day-course">{holiday}</span>
+                      </span>
                     ) : (
                       day
                     )}
@@ -622,6 +713,7 @@ export function CoachPublicScheduleInput() {
               <span><i className="available" />가능</span>
               <span><i className="confirmed" />확정</span>
               <span><i className="reserved" />예약</span>
+              <span><i className="unavailable" />불가능</span>
               <span><i className="selected" />선택</span>
             </div>
 
@@ -642,6 +734,23 @@ export function CoachPublicScheduleInput() {
               <span>~</span>
               <input aria-label="종료일" max={monthBounds.end} min={monthBounds.start} onChange={(event) => setRangeEnd(event.target.value)} type="date" value={rangeEnd} />
               <button onClick={selectRange} type="button">이 기간 선택</button>
+            </div>
+
+            <div className="coach-public-weekday-filter">
+              <span className="coach-public-weekday-filter-label">요일</span>
+              {WEEKDAYS.map((label, index) => (
+                <button
+                  aria-label={`${label}요일 ${rangeWeekdays.has(index) ? "선택됨" : "안 함"}`}
+                  aria-pressed={rangeWeekdays.has(index)}
+                  className={rangeWeekdays.has(index) ? "selected" : ""}
+                  key={label}
+                  onClick={() => toggleRangeWeekday(index)}
+                  type="button"
+                >
+                  {label}
+                </button>
+              ))}
+              <span className="coach-public-weekday-hint">선택 없으면 모든 요일</span>
             </div>
 
             <div className="coach-public-selected-note">
@@ -677,7 +786,10 @@ export function CoachPublicScheduleInput() {
 
             <div className="coach-public-periods-foot">
               <span>오전 08–12 · 오후 12–18 · 저녁 18–22</span>
-              <button disabled={selectedDates.size === 0} onClick={clearSelectedDates} type="button">비우기</button>
+              <div className="coach-public-periods-foot-actions">
+                <button className="coach-public-unavailable-btn" disabled={selectedDates.size === 0} onClick={markSelectedUnavailable} type="button">불가능</button>
+                <button disabled={selectedDates.size === 0} onClick={clearSelectedDates} type="button">비우기</button>
+              </div>
             </div>
           </section>
         </section>
@@ -760,7 +872,7 @@ export function CoachPublicScheduleInput() {
 
         {dirty ? (
           <div className="coach-public-savebar">
-            <button disabled={saving} onClick={save} type="button">
+            <button disabled={saving || !consented} onClick={save} type="button">
               {saving ? "저장 중..." : "저장하기"}
             </button>
           </div>
@@ -770,6 +882,31 @@ export function CoachPublicScheduleInput() {
           <span>{lastSavedAt ? `마지막 저장 ${formatDateTime(lastSavedAt)}` : "아직 저장된 일정이 없습니다."}</span>
           {error ? <strong>{error}</strong> : null}
         </footer>
+
+        {detailDate ? (
+          <div className="coach-public-detail-backdrop" onClick={() => setDetailDate(null)} role="presentation">
+            <div aria-label={`${formatDateLabel(detailDate)} 일정`} aria-modal="true" className="coach-public-detail" onClick={(event) => event.stopPropagation()} role="dialog">
+              <div className="coach-public-detail-head">
+                <strong>{formatDateLabel(detailDate)} 일정</strong>
+                <button aria-label="닫기" onClick={() => setDetailDate(null)} type="button">✕</button>
+              </div>
+              {detailItems.length > 0 ? (
+                <ul className="coach-public-detail-list">
+                  {detailItems.map((item, index) => (
+                    <li key={`${item.courseName}-${item.startTime}-${index}`}>
+                      <b>{cleanCourseName(item.courseName)}</b>
+                      <span>{item.startTime}~{item.endTime}{item.status ? ` · ${item.status}` : ""}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : detailReservation ? (
+                <p className="coach-public-detail-reserved">{detailReservation.reservedByName?.trim() || "담당 매니저"}님이 잡아 둔 예약이에요. 확정되면 과정이 표시돼요.</p>
+              ) : (
+                <p className="coach-public-detail-empty">표시할 상세가 없어요.</p>
+              )}
+            </div>
+          </div>
+        ) : null}
       </section>
     </main>
   );

@@ -269,6 +269,7 @@
     "values": [
       "coach_id",
       "date",
+      "kind",
       "start_time",
       "end_time"
     ],

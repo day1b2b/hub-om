@@ -22,8 +22,8 @@ function toDbDate(value: string): Date {
   return date;
 }
 function day(value: Date) { return value.toISOString().slice(0, 10); }
-function scheduleDto(row: { id: string; date: Date; startTime: string; endTime: string }) {
-  return { id: row.id, date: day(row.date), startTime: row.startTime, endTime: row.endTime };
+function scheduleDto(row: { id: string; date: Date; startTime: string; endTime: string; kind: string | null }) {
+  return { id: row.id, date: day(row.date), startTime: row.startTime, endTime: row.endTime, kind: row.kind === "unavailable" ? "unavailable" as const : "available" as const };
 }
 function engagementScheduleDto(row: { date: Date; startTime: string; endTime: string; engagement: { courseName: string; status: string } }) {
   return { date: day(row.date), startTime: row.startTime, endTime: row.endTime, courseName: row.engagement.courseName, status: row.engagement.status.toLowerCase() };
@@ -31,7 +31,7 @@ function engagementScheduleDto(row: { date: Date; startTime: string; endTime: st
 function schedulesQuery(coachId: string, range: { start: Date; end: Date }) {
   return {
     where: { coachId, date: { gte: range.start, lte: range.end } },
-    select: { id: true, date: true, startTime: true, endTime: true },
+    select: { id: true, date: true, startTime: true, endTime: true, kind: true },
     orderBy: [{ date: "asc" }, { startTime: "asc" }]
   } satisfies Prisma.CoachScheduleFindManyArgs;
 }
@@ -92,7 +92,7 @@ export class PrismaCoachScheduleRepository implements CoachScheduleRepository {
       if (schedules.value.length > 0) {
         await tx.coachSchedule.createMany({ data: schedules.value.map((schedule, index) => ({
           sourceScheduleId: `hub:${coachId}:${yearMonth}:${index}:${schedule.date}:${schedule.startTime}:${schedule.endTime}`,
-          coachId, date: toDbDate(schedule.date), startTime: schedule.startTime, endTime: schedule.endTime
+          coachId, date: toDbDate(schedule.date), kind: schedule.kind, startTime: schedule.startTime, endTime: schedule.endTime
         })) });
       }
       await tx.coachScheduleAccessLog.upsert({

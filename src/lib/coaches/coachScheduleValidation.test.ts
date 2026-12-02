@@ -20,9 +20,18 @@ test("calendar days reject rollover, year zero, noncanonical strings and non-str
 test("monthly schedule parsing deduplicates exact intervals and preserves distinct intervals and order", () => {
   const a = { date: "2024-02-29", startTime: "09:00", endTime: "12:00" };
   const b = { date: "2024-02-29", startTime: "13:00", endTime: "18:00" };
-  assert.deepEqual(parseSchedules([a, b, a], "2024-02"), { ok: true, value: [a, b] });
+  assert.deepEqual(parseSchedules([a, b, a], "2024-02"), { ok: true, value: [{ ...a, kind: "available" }, { ...b, kind: "available" }] });
   assert.deepEqual(parseSchedules([], "2024-02"), { ok: true, value: [] });
   assert.deepEqual(parseSchedules([], "invalid"), { ok: false, error: "월 형식이 올바르지 않습니다." });
+});
+
+test("불가능 입력은 00:00 자리값+kind로 정규화하고, 같은 날 가능·불가능 혼재는 거절한다", () => {
+  const unavail = { date: "2024-02-05", startTime: "00:00", endTime: "00:00", kind: "unavailable" };
+  assert.deepEqual(parseSchedules([unavail], "2024-02"), { ok: true, value: [unavail] });
+  // 시간을 아무렇게 보내도 불가능은 00:00으로 정규화
+  assert.deepEqual(parseSchedules([{ date: "2024-02-05", startTime: "09:00", endTime: "18:00", kind: "unavailable" }], "2024-02"), { ok: true, value: [unavail] });
+  // 같은 날짜에 가능 슬롯 + 불가능이 섞이면 거절
+  assert.deepEqual(parseSchedules([{ date: "2024-02-05", startTime: "09:00", endTime: "12:00" }, unavail], "2024-02"), { ok: false, error: "같은 날짜를 가능과 불가능으로 함께 저장할 수 없습니다." });
 });
 
 test("null bodies, null entries and missing fields return the existing Korean validation errors", () => {
