@@ -103,3 +103,23 @@ test("malformed tokens and unknown models are refused with fixed codes", () => {
   assert.throws(() => parseFieldAdditionTarget(encode({ ...valid, model: "CoachProfile" })), (error: unknown) => mongoFailureCode(error) === "UNKNOWN_OPERATION_MODEL");
   assert.throws(() => emitFieldAdditionTarget("CoachProfile"), (error: unknown) => mongoFailureCode(error) === "UNKNOWN_OPERATION_MODEL");
 });
+
+// CoachSchedule is a coach read collection the operation-pages runtime strict-validates; adding the nullable
+// `kind` field there must go through this tool (2026-12-02 incident: a non-backfilling apply refused it). Build
+// "before" by stripping kind from the current contract validator.
+function coachScheduleAddition(): { deployed: Record<string, unknown>; target: Record<string, unknown> } {
+  const target = structuredClone(operationMongoValidator("CoachSchedule")) as Validator;
+  const deployed = structuredClone(target);
+  const schema = schemaOf(deployed);
+  delete schema.properties.kind;
+  schema.required = schema.required.filter(field => field !== "kind");
+  return { deployed, target };
+}
+
+test("CoachSchedule nullable kind compares as a field addition and the model is now in scope", () => {
+  const { deployed, target } = coachScheduleAddition();
+  assert.deepEqual(compareFieldAddition(deployed, target), { kind: "addition", fields: ["kind"] });
+  const emitted = emitFieldAdditionTarget("CoachSchedule");
+  assert.equal(emitted.model, "CoachSchedule");
+  assert.equal(parseFieldAdditionTarget(emitted.token).model, "CoachSchedule");
+});
