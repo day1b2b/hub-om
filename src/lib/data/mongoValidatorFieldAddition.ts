@@ -12,6 +12,15 @@ import { assertMongo, MongoOperationError, stableMongoValue } from "./mongoOpera
 export const FIELD_ADDITION_MODELS: readonly string[] = [...OPERATION_MODELS, "CoachSchedule"];
 
 /**
+ * Models the deploy-then-catch-up path may run on. Narrower than FIELD_ADDITION_MODELS: once the validator is already
+ * switched, a resumed catch-up derives the fields to fill from the deployed validator's nullable required fields
+ * (nullableRequiredFields), which equals the intended addition only when every nullable field of the model was added
+ * together (CoachSchedule: `kind` is its sole nullable field). For a model with other nullable fields a resumed run
+ * could fill drift documents, so catch-up stays restricted; such models use the apply-before-deploy token flow instead.
+ */
+export const FIELD_ADDITION_CATCHUP_MODELS: readonly string[] = ["CoachSchedule"];
+
+/**
  * Nullable field additions to one operation collection (e.g. #762 adding business info fields to Company).
  * The running build only knows the deployed contract, so the next build's validator and indexes travel as a
  * one-line token made by `--emit-field-addition` from the next build. The token is accepted only when it is an
@@ -247,7 +256,7 @@ export async function applyFieldAddition(options: MongoOperationOptions & { allo
  * CoachSchedule) the operation pages stay down from deploy until this applies.
  */
 export async function inspectFieldAdditionCatchUp(options: MongoOperationOptions, model: string): Promise<FieldAdditionPlan> {
-  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
+  assertMongo(FIELD_ADDITION_CATCHUP_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
   const store = new MongoOperationStore(options, [model]);
   const deployed = operationMongoValidator(model);
   const digest = digestOf(model, deployed, operationMongoIndexes(model));
