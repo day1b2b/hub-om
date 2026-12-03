@@ -1,7 +1,7 @@
 export type TeamUserRole = "ld" | "om";
 export type TeamUserStatus = "active" | "departed";
 
-export const TEAM_OPTIONS = ["AX 1파트", "AX 2파트", "AX 3파트"] as const;
+export const TEAM_OPTIONS = ["AX 1파트", "AX 2파트", "AX 3파트", "공공사업파트"] as const;
 export type TeamOption = (typeof TEAM_OPTIONS)[number];
 
 export interface TeamUser {
