@@ -3,14 +3,14 @@
 import { useMemo, useState } from "react";
 import { findDuplicateEmails } from "@/lib/data/teamUsers/duplicateEmails";
 import { TEAM_OPTIONS } from "@/lib/data/teamUsers/teamUserTypes";
-import type { TeamUser, TeamUserInput, TeamUserRole, TeamUserStatus } from "@/lib/data/teamUsers/teamUserTypes";
+import type { TeamOption, TeamUser, TeamUserInput, TeamUserRole, TeamUserStatus } from "@/lib/data/teamUsers/teamUserTypes";
 
 const ROLE_OPTIONS: { value: TeamUserRole; label: string }[] = [
   { value: "om", label: "OM" },
   { value: "ld", label: "LD" }
 ];
 const ROLE_LABEL: Record<TeamUserRole, string> = { ld: "LD", om: "OM" };
-type TeamFilter = "전체" | "AX 1파트" | "AX 2파트" | "AX 3파트";
+type TeamFilter = "전체" | TeamOption;
 
 function isDeparted(u: TeamUser): boolean {
   return u.status === "departed";
@@ -326,7 +326,7 @@ export function UserManagement({ initialUsers }: { initialUsers: TeamUser[] }) {
       {error && <p className="om-request-error">{error}</p>}
 
       <div className="om-manage-filters">
-        {(["전체", "AX 1파트", "AX 2파트", "AX 3파트"] as TeamFilter[]).map((f) => {
+        {(["전체", ...TEAM_OPTIONS] as TeamFilter[]).map((f) => {
           const count = f === "전체" ? users.length : users.filter((u) => u.team === f).length;
           return (
             <button
