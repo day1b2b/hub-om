@@ -47,9 +47,13 @@ interface OperationDashboardProps {
   teamScope: TeamScope;
 }
 
-/** OM/LD 이름을 멤버관리 등록 파트(TeamUser.team)로 조회해, 이 운영건이 속한 파트 목록을 구한다. */
+/**
+ * 담당 OM 이름을 멤버관리 등록 파트(TeamUser.team)로 조회해, 이 운영건이 속한 파트 목록을 구한다.
+ * LD 파트는 보지 않는다 — LD 소속이 바뀌면 지난 과정·매출이 새 파트에 중복으로 잡혔다(2026-12-03).
+ * 대시보드 OM 파트 탭·엑셀 "OM 파트" 열과 같은 OM 기준이다.
+ */
 function operationParts(operation: OperationSession, partByPersonKey: Record<string, string>): Set<string> {
-  const names = [...splitPersonNames(operation.om, ""), ...splitPersonNames(operation.ld, "")];
+  const names = splitPersonNames(operation.om, "");
   const parts = new Set<string>();
   for (const name of names) {
     const part = partByPersonKey[normalizePersonKey(name)];
@@ -432,7 +436,7 @@ export function OperationDashboard({
               기본 필터 : OM은 본인 담당 과정, LD는 파트의 전체 과정이 보입니다.
               <br />※ [필터 초기화]를 누르면 전체 과정을 확인할 수 있습니다.
             </li>
-            <li>만약 OM과 LD 파트가 다르면 두 파트 모두에 보입니다.</li>
+            <li>파트 필터와 총 매출은 담당 OM의 파트 기준입니다(LD 파트는 보지 않습니다).</li>
             <li>기간을 고르면 교육 기간이 그 기간과 하루라도 겹치는 과정이 보입니다.</li>
             <li>[엑셀 다운로드]는 지금 필터에 걸린 과정 전체를 받습니다(현재 페이지만이 아닙니다).</li>
           </ol>
