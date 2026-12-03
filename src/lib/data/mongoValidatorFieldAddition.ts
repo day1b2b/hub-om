@@ -207,6 +207,16 @@ export async function inspectFieldAddition(options: MongoOperationOptions, targe
 /** Sets every missing added field to null in one update per document: under the strict target a partial fill is rejected. */
 const fillOf = (fields: string[]) => Object.fromEntries(fields.map(field => [field, { $ifNull: [`$${field}`, null] }]));
 
+/** The nullable required fields of a validator — the only fields a document valid before the addition can lack,
+ * so after the validator is already switched they are what a resumed catch-up run must still fill with null. */
+export function nullableRequiredFields(validator: Document): string[] {
+  const parts = split(validator);
+  const schema = parts?.schema as { required?: unknown; properties?: unknown } | undefined;
+  if (!schema || !Array.isArray(schema.required) || !isPlainObject(schema.properties)) return [];
+  const properties = schema.properties as Record<string, unknown>;
+  return schema.required.filter((name): name is string => typeof name === "string" && name !== "_id" && acceptsNull(properties[name]));
+}
+
 /**
  * Creates the target's missing indexes, switches the validator, then sets every added field to null on documents that
  * lack it. Idempotent: a run that stopped midway can be repeated. The running build fails readiness from the validator
@@ -242,14 +252,24 @@ export async function inspectFieldAdditionCatchUp(options: MongoOperationOptions
   const deployed = operationMongoValidator(model);
   const digest = digestOf(model, deployed, operationMongoIndexes(model));
   const stored = await storedOptions(store, model);
-  if (strictly(stored, deployed)) return { model, digest, state: "applied", fields: [], documentsToFill: 0, indexesToCreate: [], nonconformingSample: false };
-  const comparison = compareFieldAddition(stored?.validator, deployed);
-  assertMongo(comparison.kind === "addition", "VALIDATOR_CHANGE_NOT_FIELD_ADDITION");
+  const switched = strictly(stored, deployed);
+  // When the live validator is still old, the added fields are the addition over it. When a prior run already switched
+  // the validator (but may not have finished the fill), derive them from the deployed validator's own nullable required
+  // fields — the only fields a document valid before the addition can be missing — so a resumed run completes the fill.
+  let fields: string[];
+  if (switched) {
+    fields = nullableRequiredFields(deployed);
+  } else {
+    const comparison = compareFieldAddition(stored?.validator, deployed);
+    assertMongo(comparison.kind === "addition", "VALIDATOR_CHANGE_NOT_FIELD_ADDITION");
+    fields = comparison.fields;
+  }
   const collection = store.collection(model);
-  const documentsToFill = await collection.countDocuments(missingAny(comparison.fields), { maxTimeMS: 60_000 });
-  const indexesToCreate = (await missingIndexes(store, model, operationMongoIndexes(model), comparison.fields)).map(index => index.name!);
-  const rejected = await collection.aggregate([{ $set: fillOf(comparison.fields) }, { $match: { $nor: [deployed] } }, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 60_000 }).toArray();
-  return { model, digest, state: "ready", fields: comparison.fields, documentsToFill, indexesToCreate, nonconformingSample: rejected.length > 0 };
+  const documentsToFill = fields.length ? await collection.countDocuments(missingAny(fields), { maxTimeMS: 60_000 }) : 0;
+  const indexesToCreate = (await missingIndexes(store, model, operationMongoIndexes(model), fields)).map(index => index.name!);
+  const rejected = fields.length ? await collection.aggregate([{ $set: fillOf(fields) }, { $match: { $nor: [deployed] } }, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 60_000 }).toArray() : [];
+  const state = switched ? (documentsToFill || indexesToCreate.length ? "partially-applied" : "applied") : "ready";
+  return { model, digest, state, fields, documentsToFill, indexesToCreate, nonconformingSample: rejected.length > 0 };
 }
 
 /**
@@ -267,8 +287,12 @@ export async function applyFieldAdditionCatchUp(options: MongoOperationOptions &
   const deployed = operationMongoValidator(model);
   const indexes = await missingIndexes(store, model, operationMongoIndexes(model), plan.fields);
   if (indexes.length) await collection.createIndexes(indexes, { collation: { locale: "simple" } });
-  await store.db.command({ collMod: collection.collectionName, validator: deployed, validationLevel: "strict", validationAction: "error" });
-  const { modifiedCount } = await collection.updateMany(missingAny(plan.fields), [{ $set: fillOf(plan.fields) }]);
+  // Switch the validator only if a prior run hasn't already; then fill, so a run interrupted after the switch resumes
+  // and finishes the backfill instead of short-circuiting to "already-applied".
+  if (!strictly(await storedOptions(store, model), deployed)) {
+    await store.db.command({ collMod: collection.collectionName, validator: deployed, validationLevel: "strict", validationAction: "error" });
+  }
+  const { modifiedCount } = await collection.updateMany(missingAny(plan.fields), [{ $set: fillOf(plan.fields) }], { maxTimeMS: 120_000 });
   assertMongo(strictly(await storedOptions(store, model), deployed), "VALIDATOR_NOT_APPLIED");
   assertMongo(!await collection.findOne({ $nor: [deployed] }, { projection: { _id: 1 }, maxTimeMS: 60_000 }), "EXISTING_DOCUMENTS_POLICY_MISMATCH");
   return { outcome: "applied", filled: modifiedCount, indexesCreated: indexes.map(index => index.name!) };

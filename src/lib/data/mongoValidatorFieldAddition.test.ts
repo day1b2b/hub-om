@@ -3,7 +3,7 @@ import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { operationMongoIndexes, operationMongoValidator } from "./mongoOperationStore";
 import { mongoFailureCode } from "./mongoOperationPrimitives";
-import { compareFieldAddition, emitFieldAdditionTarget, parseFieldAdditionTarget } from "./mongoValidatorFieldAddition";
+import { compareFieldAddition, emitFieldAdditionTarget, nullableRequiredFields, parseFieldAdditionTarget } from "./mongoValidatorFieldAddition";
 import { stableMongoValue } from "./mongoOperationPrimitives";
 
 type Schema = { required: string[]; properties: Record<string, Record<string, unknown>>; [key: string]: unknown };
@@ -131,4 +131,11 @@ test("deploy-then-catch-up compares live(old) vs deployed(new) as an addition; p
   const { deployed: liveOld, target: deployedNew } = coachScheduleAddition();
   assert.deepEqual(compareFieldAddition(liveOld, deployedNew), { kind: "addition", fields: ["kind"] });
   assert.deepEqual(compareFieldAddition(deployedNew, deployedNew), { kind: "same" });
+});
+
+// If a catch-up is interrupted after the validator switch, the resumed run can no longer compare old-vs-new (both are
+// the deployed validator). It derives the fields to fill from the deployed validator's nullable required fields instead,
+// which must be exactly the added fields — otherwise the resumed fill would miss documents or touch the wrong ones.
+test("nullableRequiredFields(CoachSchedule) is exactly [kind], so an interrupted catch-up resumes the right fill", () => {
+  assert.deepEqual(nullableRequiredFields(operationMongoValidator("CoachSchedule")), ["kind"]);
 });

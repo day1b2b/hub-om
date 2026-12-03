@@ -31,15 +31,11 @@ MONGODB_ALLOW_SHADOW_WRITES=true $V --catch-up-fields=CoachSchedule --apply --co
 - `nonconformingSample`이 true거나 계획이 이상하면 **적용하지 말고** 멈춘다.
 5. `/operations`·`/om-request`·코치 포털을 열어 확인한다. `$V`(인자 없음)로 모든 컬렉션이 `"same"`인지 보고, Logs에 `*_COMPOSITION_FAILED`·`VALIDATOR_NOT_READY`가 없는지 10분 이상 본다.
 
-## 되돌리기
+## 되돌리기 / 중단 시
 
-적용 **전**이면 이전 빌드로 **Rollback**(Coolify → Rollback → 직전 정상 이미지)하면 바로 정상화된다. 적용 **후** 배포를 되돌려야 하면, **현재 새 빌드 컨테이너에서** validator를 먼저 되돌린다:
-
-```bash
-MONGODB_ALLOW_SHADOW_WRITES=true $V --restore=CoachSchedule --apply --confirm-target=<db>/<namespace> --backup-confirmed
-```
-
-새 필드에 값이 저장된 문서가 있으면 `FIELD_ADDITION_HAS_VALUES`로 거부한다. 이 경우 데이터/기술 책임자와 상의한다.
+- **적용이 거부되면**(plan이 이상하거나 apply가 `EXISTING_DOCUMENTS_POLICY_MISMATCH` 등으로 멈춤): 라이브 validator는 **아직 안 바뀐 상태**다 → 이전 빌드로 **Rollback**(Coolify → Rollback → 직전 정상 이미지)하면 바로 정상화된다(2026-12-02 복구 방법).
+- **적용이 중간에 끊기면**(validator는 바뀌었고 백필이 덜 됨): **같은 `--catch-up-fields=CoachSchedule --apply`를 다시 실행**하면 멱등적으로 남은 백필을 끝낸다. 재실행 시 plan이 `"partially-applied"`로 보이고, apply가 collMod는 건너뛰고 백필만 마저 한다.
+- **validator가 이미 새 계약으로 바뀐 뒤**엔 이전 빌드가 그 validator를 거부하므로 **롤백을 강행하지 말고**, catch-up 재실행으로 복구한다. (`--restore`는 '옛 계약 + CoachSchedule 도구 지원'을 동시에 가진 빌드가 없어 CoachSchedule엔 적용 불가.) 복구가 꼬이면 데이터/기술 책임자와 상의한다.
 
 ## 2026-12-02 장애
 
