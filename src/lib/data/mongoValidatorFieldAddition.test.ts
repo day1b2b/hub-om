@@ -123,3 +123,12 @@ test("CoachSchedule nullable kind compares as a field addition and the model is 
   assert.equal(emitted.model, "CoachSchedule");
   assert.equal(parseFieldAdditionTarget(emitted.token).model, "CoachSchedule");
 });
+
+// After the new contract is deployed, the token flow (running build's contract vs token) sees "same" and refuses.
+// Deploy-then-catch-up instead compares the live(old) validator with the deployed(new) one, which is an addition.
+// This is the direction applyFieldAdditionCatchUp uses, and why it works where the token flow cannot post-deploy.
+test("deploy-then-catch-up compares live(old) vs deployed(new) as an addition; post-deploy token flow is 'same'", () => {
+  const { deployed: liveOld, target: deployedNew } = coachScheduleAddition();
+  assert.deepEqual(compareFieldAddition(liveOld, deployedNew), { kind: "addition", fields: ["kind"] });
+  assert.deepEqual(compareFieldAddition(deployedNew, deployedNew), { kind: "same" });
+});

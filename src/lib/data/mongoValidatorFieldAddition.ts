@@ -228,6 +228,52 @@ export async function applyFieldAddition(options: MongoOperationOptions & { allo
   return { outcome: "applied", filled: modifiedCount, indexesCreated: indexes.map(index => index.name!) };
 }
 
+/**
+ * Read-only. Deploy-then-catch-up: when the contract that adds nullable fields to `model` is already deployed (the
+ * running build carries the new validator) but the live collection still has the old one, this plans bringing the
+ * live validator up to the deployed contract. Unlike inspectFieldAddition (apply-before-deploy; compares the
+ * deployed contract with a token), it compares the stored (old) validator with the deployed (new) one, so it only
+ * runs from the build that already carries the new contract. For a strict-validated read collection (e.g.
+ * CoachSchedule) the operation pages stay down from deploy until this applies.
+ */
+export async function inspectFieldAdditionCatchUp(options: MongoOperationOptions, model: string): Promise<FieldAdditionPlan> {
+  assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
+  const store = new MongoOperationStore(options, [model]);
+  const deployed = operationMongoValidator(model);
+  const digest = digestOf(model, deployed, operationMongoIndexes(model));
+  const stored = await storedOptions(store, model);
+  if (strictly(stored, deployed)) return { model, digest, state: "applied", fields: [], documentsToFill: 0, indexesToCreate: [], nonconformingSample: false };
+  const comparison = compareFieldAddition(stored?.validator, deployed);
+  assertMongo(comparison.kind === "addition", "VALIDATOR_CHANGE_NOT_FIELD_ADDITION");
+  const collection = store.collection(model);
+  const documentsToFill = await collection.countDocuments(missingAny(comparison.fields), { maxTimeMS: 60_000 });
+  const indexesToCreate = (await missingIndexes(store, model, operationMongoIndexes(model), comparison.fields)).map(index => index.name!);
+  const rejected = await collection.aggregate([{ $set: fillOf(comparison.fields) }, { $match: { $nor: [deployed] } }, { $limit: 1 }, { $project: { _id: 1 } }], { maxTimeMS: 60_000 }).toArray();
+  return { model, digest, state: "ready", fields: comparison.fields, documentsToFill, indexesToCreate, nonconformingSample: rejected.length > 0 };
+}
+
+/**
+ * Deploy-then-catch-up apply. Creates the deployed contract's missing indexes, switches the validator to it, then
+ * sets every added field to null on documents that lack it. Run from the build that already carries the new
+ * contract, right after deploy. Idempotent: a run that stopped midway can be repeated.
+ */
+export async function applyFieldAdditionCatchUp(options: MongoOperationOptions & { allowShadowWrites: true }, model: string): Promise<{ outcome: "applied" | "already-applied"; filled: number; indexesCreated: string[] }> {
+  assertMongo(options.allowShadowWrites === true, "SHADOW_WRITE_GATE");
+  const plan = await inspectFieldAdditionCatchUp(options, model);
+  assertMongo(!plan.nonconformingSample, "EXISTING_DOCUMENTS_POLICY_MISMATCH");
+  if (plan.state === "applied") return { outcome: "already-applied", filled: 0, indexesCreated: [] };
+  const store = new MongoOperationStore(options, [model]);
+  const collection = store.collection(model);
+  const deployed = operationMongoValidator(model);
+  const indexes = await missingIndexes(store, model, operationMongoIndexes(model), plan.fields);
+  if (indexes.length) await collection.createIndexes(indexes, { collation: { locale: "simple" } });
+  await store.db.command({ collMod: collection.collectionName, validator: deployed, validationLevel: "strict", validationAction: "error" });
+  const { modifiedCount } = await collection.updateMany(missingAny(plan.fields), [{ $set: fillOf(plan.fields) }]);
+  assertMongo(strictly(await storedOptions(store, model), deployed), "VALIDATOR_NOT_APPLIED");
+  assertMongo(!await collection.findOne({ $nor: [deployed] }, { projection: { _id: 1 }, maxTimeMS: 60_000 }), "EXISTING_DOCUMENTS_POLICY_MISMATCH");
+  return { outcome: "applied", filled: modifiedCount, indexesCreated: indexes.map(index => index.name!) };
+}
+
 /** Read-only. True when the stored validator of `model` is a field addition on top of the deployed contract. */
 export async function storedValidatorIsFieldAddition(options: MongoOperationOptions, model: string): Promise<boolean> {
   assertMongo(FIELD_ADDITION_MODELS.includes(model), "UNKNOWN_OPERATION_MODEL");
