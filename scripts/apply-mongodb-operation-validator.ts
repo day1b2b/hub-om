@@ -3,7 +3,7 @@ import { configuredMongoUri, mongoConnectionOptions } from "../src/lib/mongodb/c
 import { requireMongoShadowComposition } from "../src/lib/data/mongoShadowComposition";
 import { mongoFailureCode } from "../src/lib/data/mongoOperationPrimitives";
 import { applyCatchUp, applyEnumWidening, inspectCatchUp, inspectOperationValidators, parseEnumWidening, restoreDeployedValidator } from "../src/lib/data/mongoValidatorWidening";
-import { applyFieldAddition, emitFieldAdditionTarget, FIELD_ADDITION_MODELS, inspectFieldAddition, parseFieldAdditionTarget, restoreFieldAddition, storedValidatorIsFieldAddition } from "../src/lib/data/mongoValidatorFieldAddition";
+import { applyFieldAddition, applyFieldAdditionCatchUp, emitFieldAdditionTarget, FIELD_ADDITION_MODELS, inspectFieldAddition, inspectFieldAdditionCatchUp, parseFieldAdditionTarget, restoreFieldAddition, storedValidatorIsFieldAddition } from "../src/lib/data/mongoValidatorFieldAddition";
 
 /**
  * Operation and coach evaluation collection validators vs the contract. Procedure: docs/operations/mongodb-operation-validator-change.md
@@ -20,6 +20,9 @@ import { applyFieldAddition, emitFieldAdditionTarget, FIELD_ADDITION_MODELS, ins
  *   Coach evaluation catch-up (from the NEW build, after deploying a contract that widens a coach evaluation enum)
  *     Plan (read-only):  --catch-up=CoachEngagementDetail
  *     Apply:             MONGODB_ALLOW_SHADOW_WRITES=true, --catch-up=CoachEngagementDetail --apply --confirm-target=<db>/<namespace> --backup-confirmed
+ *   Field addition catch-up (from the NEW build, after deploying a contract that adds nullable fields to a strict read collection, e.g. CoachSchedule)
+ *     Plan (read-only):  --catch-up-fields=CoachSchedule
+ *     Apply:             MONGODB_ALLOW_SHADOW_WRITES=true, --catch-up-fields=CoachSchedule --apply --confirm-target=<db>/<namespace> --backup-confirmed
  *   Roll back a widening or a field addition (from the build whose deploy you are returning to):
  *                      MONGODB_ALLOW_SHADOW_WRITES=true, --restore=OperationSession --apply --confirm-target=<db>/<namespace> --backup-confirmed
  */
@@ -35,8 +38,9 @@ async function main() {
   const additionArgument = args[0]?.startsWith("--add-fields=") ? args[0].slice("--add-fields=".length) : undefined;
   const restoreModel = args[0]?.startsWith("--restore=") ? args[0].slice("--restore=".length) : undefined;
   const catchUpModel = args[0]?.startsWith("--catch-up=") ? args[0].slice("--catch-up=".length) : undefined;
-  const apply = args.length === 4 && !!(widenArgument || additionArgument || restoreModel || catchUpModel) && args[1] === "--apply" && args[2] === `--confirm-target=${databaseName}/${namespace}` && args[3] === "--backup-confirmed";
-  if (!(args.length === 0 || (args.length === 1 && (widenArgument || additionArgument || catchUpModel)) || apply)) throw new Error("INVALID_VALIDATOR_ARGUMENTS");
+  const catchUpFieldsModel = args[0]?.startsWith("--catch-up-fields=") ? args[0].slice("--catch-up-fields=".length) : undefined;
+  const apply = args.length === 4 && !!(widenArgument || additionArgument || restoreModel || catchUpModel || catchUpFieldsModel) && args[1] === "--apply" && args[2] === `--confirm-target=${databaseName}/${namespace}` && args[3] === "--backup-confirmed";
+  if (!(args.length === 0 || (args.length === 1 && (widenArgument || additionArgument || catchUpModel || catchUpFieldsModel)) || apply)) throw new Error("INVALID_VALIDATOR_ARGUMENTS");
   if (apply && process.env.MONGODB_ALLOW_SHADOW_WRITES !== "true") throw new Error("SHADOW_WRITE_GATE");
   const widening = widenArgument ? parseEnumWidening(widenArgument) : undefined;
   const addition = additionArgument ? parseFieldAdditionTarget(additionArgument) : undefined;
@@ -64,6 +68,15 @@ async function main() {
       }
       const { model, comparison, nonconformingSample } = await inspectCatchUp(options, catchUpModel);
       console.log(JSON.stringify({ target, mode: "plan", catchUp: { model, ...comparison, nonconformingSample } }, null, 2));
+      return;
+    }
+    if (catchUpFieldsModel) {
+      if (apply) {
+        const outcome = await applyFieldAdditionCatchUp({ ...options, allowShadowWrites: true }, catchUpFieldsModel);
+        console.log(JSON.stringify({ target, mode: outcome.outcome, model: catchUpFieldsModel, filled: outcome.filled, indexesCreated: outcome.indexesCreated, next: "Operation pages open again; run the report to confirm every collection is same." }, null, 2));
+        return;
+      }
+      console.log(JSON.stringify({ target, mode: "plan", ...await inspectFieldAdditionCatchUp(options, catchUpFieldsModel) }, null, 2));
       return;
     }
     if (apply && addition) {

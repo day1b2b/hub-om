@@ -3,7 +3,7 @@ import test from "node:test";
 import { gzipSync } from "node:zlib";
 import { operationMongoIndexes, operationMongoValidator } from "./mongoOperationStore";
 import { mongoFailureCode } from "./mongoOperationPrimitives";
-import { compareFieldAddition, emitFieldAdditionTarget, parseFieldAdditionTarget } from "./mongoValidatorFieldAddition";
+import { compareFieldAddition, emitFieldAdditionTarget, FIELD_ADDITION_CATCHUP_MODELS, FIELD_ADDITION_MODELS, nullableRequiredFields, parseFieldAdditionTarget } from "./mongoValidatorFieldAddition";
 import { stableMongoValue } from "./mongoOperationPrimitives";
 
 type Schema = { required: string[]; properties: Record<string, Record<string, unknown>>; [key: string]: unknown };
@@ -122,4 +122,29 @@ test("CoachSchedule nullable kind compares as a field addition and the model is 
   const emitted = emitFieldAdditionTarget("CoachSchedule");
   assert.equal(emitted.model, "CoachSchedule");
   assert.equal(parseFieldAdditionTarget(emitted.token).model, "CoachSchedule");
+});
+
+// After the new contract is deployed, the token flow (running build's contract vs token) sees "same" and refuses.
+// Deploy-then-catch-up instead compares the live(old) validator with the deployed(new) one, which is an addition.
+// This is the direction applyFieldAdditionCatchUp uses, and why it works where the token flow cannot post-deploy.
+test("deploy-then-catch-up compares live(old) vs deployed(new) as an addition; post-deploy token flow is 'same'", () => {
+  const { deployed: liveOld, target: deployedNew } = coachScheduleAddition();
+  assert.deepEqual(compareFieldAddition(liveOld, deployedNew), { kind: "addition", fields: ["kind"] });
+  assert.deepEqual(compareFieldAddition(deployedNew, deployedNew), { kind: "same" });
+});
+
+// If a catch-up is interrupted after the validator switch, the resumed run can no longer compare old-vs-new (both are
+// the deployed validator). It derives the fields to fill from the deployed validator's nullable required fields instead,
+// which must be exactly the added fields — otherwise the resumed fill would miss documents or touch the wrong ones.
+test("nullableRequiredFields(CoachSchedule) is exactly [kind], so an interrupted catch-up resumes the right fill", () => {
+  assert.deepEqual(nullableRequiredFields(operationMongoValidator("CoachSchedule")), ["kind"]);
+});
+
+// The switched-resume path fills nullableRequiredFields(deployed), which equals the intended addition only when the
+// model's sole nullable field is the added one. Catch-up stays restricted to such models (CoachSchedule) so it can
+// never silently fill drift documents of a multi-nullable model; those use the apply-before-deploy token flow.
+test("field-addition catch-up is restricted to CoachSchedule and that scope is within FIELD_ADDITION_MODELS", () => {
+  assert.deepEqual([...FIELD_ADDITION_CATCHUP_MODELS], ["CoachSchedule"]);
+  assert.ok(FIELD_ADDITION_CATCHUP_MODELS.every(model => FIELD_ADDITION_MODELS.includes(model)));
+  assert.deepEqual(nullableRequiredFields(operationMongoValidator("CoachSchedule")), ["kind"]);
 });
