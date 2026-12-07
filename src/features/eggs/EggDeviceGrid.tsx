@@ -61,11 +61,12 @@ export function EggDeviceGrid({
                 <span className={EGG_AVAILABILITY_CLASS[availability]}>{EGG_AVAILABILITY_LABEL[availability]}</span>
               </div>
 
+              {/* 배지(getDeviceAvailability)와 같은 순서로 고른다: 대여 중 > 반납 지연 > 예약 */}
               <p className="egg-card-line">
-                {overdue
-                  ? `${formatShortDate(overdue.returnDueDate)} 반납 예정이었음 · ${overdue.borrowerName}`
-                  : active
-                    ? `${formatShortDate(active.returnDueDate)}까지 · ${active.borrowerName}`
+                {active
+                  ? `${formatShortDate(active.returnDueDate)}까지 · ${active.borrowerName}`
+                  : overdue
+                    ? `${formatShortDate(overdue.returnDueDate)} 반납 예정이었음 · ${overdue.borrowerName}`
                     : next
                       ? `다음 예약 ${formatShortDate(next.startDate)} · ${next.borrowerName}`
                       : "예정된 예약 없음"}
