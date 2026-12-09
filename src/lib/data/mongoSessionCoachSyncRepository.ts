@@ -130,6 +130,7 @@ export class MongoSessionCoachSyncRepository implements SessionCoachSyncReposito
       const courseById = new Map(courses.map((row) => [row.id as string, row]));
       const sessions: SyncSessionInput[] = operations.map((row) => ({
         operationSessionId: row.id as string,
+        operationId: row.operationId as string | null,
         courseName: (courseById.get(row.courseRecordId as string)?.name as string) ?? "",
         coachText: row.coachText as string | null,
         startDate: row.startDate as Date,

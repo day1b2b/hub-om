@@ -72,6 +72,7 @@ export function getPrismaSessionInstructorSyncRepository(): SessionInstructorSyn
           where: { deletedAt: null },
           select: {
             id: true,
+            operationId: true,
             instructorsText: true,
             startDate: true,
             endDate: true,
@@ -90,6 +91,7 @@ export function getPrismaSessionInstructorSyncRepository(): SessionInstructorSyn
 
       const sessions: SyncInstructorSessionInput[] = sessionRows.map((row) => ({
         operationSessionId: row.id,
+        operationId: row.operationId,
         courseName: row.course?.name ?? "",
         instructorsText: row.instructorsText,
         startDate: row.startDate,

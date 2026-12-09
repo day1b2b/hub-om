@@ -117,6 +117,7 @@ export class MongoSessionInstructorSyncRepository implements SessionInstructorSy
       const courseById = new Map(courses.map((row) => [row.id as string, row]));
       const sessions: SyncInstructorSessionInput[] = operations.map((row) => ({
         operationSessionId: row.id as string,
+        operationId: row.operationId as string | null,
         courseName: (courseById.get(row.courseRecordId as string)?.name as string) ?? "",
         instructorsText: row.instructorsText as string | null,
         startDate: row.startDate as Date,
