@@ -118,15 +118,19 @@ export function getPrismaSessionCoachSyncRepository(): SessionCoachSyncRepositor
         { timeout: TXN_TIMEOUT_MS }
       );
     },
-    async setSessionCoaches(operationSessionId, coachIds, today) {
+    // operationId는 URL/라우트가 쓰는 업무키(OperationSession.operationId, 예: manual-…)다.
+    // 투입의 앵커는 백필(readInputs)과 같은 OperationSession.id여야 sourceEngagementId가 수렴하므로,
+    // 업무키로 회차를 찾은 뒤 그 행의 id로 바꿔서 읽기·쓰기에 쓴다.
+    async setSessionCoaches(operationId, coachIds, today) {
       return prisma.$transaction(
         async (tx) => {
           await lockPrismaCoachCatalog(tx);
           const operation = await tx.operationSession.findFirst({
-            where: { id: operationSessionId, deletedAt: null },
-            select: { startDate: true, endDate: true, educationDates: true, course: { select: { name: true } } }
+            where: { operationId, deletedAt: null },
+            select: { id: true, startDate: true, endDate: true, educationDates: true, course: { select: { name: true } } }
           });
           if (!operation) throw new Error("SESSION_COACH_SYNC_SESSION_MISSING");
+          const operationSessionId = operation.id;
           const engagementRows = await tx.coachEngagement.findMany({
             where: { operationSessionId },
             orderBy: { id: "asc" },
