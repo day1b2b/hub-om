@@ -28,6 +28,7 @@ export function AppSidebar({ label = "Operations", teamScope }: AppSidebarProps)
   const isUsersAdminPage = pathname?.startsWith("/admin/users") ?? false;
   const isSatisfactionPreviewPage = pathname?.startsWith("/admin/satisfaction-preview") ?? false;
   const isCourseNameRestorePage = pathname?.startsWith("/admin/course-name-restore") ?? false;
+  const isEngagementDiagnosisPage = pathname?.startsWith("/admin/engagement-diagnosis") ?? false;
   const isMyDashboardPage = pathname === "/me";
   const isInstructorWikiPage = pathname === "/instructor-wiki";
   const isCompanyWikiPage = pathname === "/company-wiki";
@@ -123,6 +124,7 @@ export function AppSidebar({ label = "Operations", teamScope }: AppSidebarProps)
             <Link className={isUsersAdminPage ? "active" : ""} data-icon="🔒" href="/admin/users">멤버 관리</Link>
             <Link className={isDatabaseAdminPage ? "active" : ""} data-icon="🔒" href="/admin/database">DB 조회</Link>
             <Link className={isCourseNameRestorePage ? "active" : ""} data-icon="🔒" href="/admin/course-name-restore">과정명 되돌리기</Link>
+            <Link className={isEngagementDiagnosisPage ? "active" : ""} data-icon="🔒" href="/admin/engagement-diagnosis">투입 연결 진단</Link>
           </div>
         ) : null}
 

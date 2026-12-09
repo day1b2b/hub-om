@@ -71,6 +71,7 @@ export function getPrismaSessionCoachSyncRepository(): SessionCoachSyncRepositor
           where: { deletedAt: null },
           select: {
             id: true,
+            operationId: true,
             coachText: true,
             startDate: true,
             endDate: true,
@@ -90,6 +91,7 @@ export function getPrismaSessionCoachSyncRepository(): SessionCoachSyncRepositor
 
       const sessions: SyncSessionInput[] = sessionRows.map((row) => ({
         operationSessionId: row.id,
+        operationId: row.operationId,
         courseName: row.course?.name ?? "",
         coachText: row.coachText,
         startDate: row.startDate,
