@@ -14,6 +14,11 @@ ENV OPERATION_DATA_SOURCE=db
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run db:generate
+# 코치 안내메일 "메일 쓰기" 버튼이 쓰는 공용 발송 계정(authuser). NEXT_PUBLIC_이라 빌드 타임에
+# 주입돼야 클라이언트 번들에 inline된다. Coolify에서 이 값을 빌드타임 env(build variable)로 전달하면
+# 버튼이 항상 그 계정 Gmail 작성창으로 열린다. 미설정(빈값)이면 기존대로 브라우저 활성 계정으로 열림.
+ARG NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER=""
+ENV NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER=$NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER
 RUN npm run build
 
 FROM base AS runner
