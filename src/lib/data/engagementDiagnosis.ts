@@ -7,6 +7,7 @@
 //   unlinked = 이름도 명부에 있고 해석도 되는데 투입이 없다  → 앱이 채우면 된다(칸 다시 저장 또는 백필)
 //   homonym  = 명부에 같은 이름이 둘 이상이라 특정 불가        → 노션에서 A·B로 구분해야 한다
 //   unknown  = 명부에 없는 이름                                → 노션 명부에 등록하거나 오타를 고쳐야 한다
+//   pending  = 사람 이름이 아니라 미정 표기("예정"·"-"·"없음" 등) → 고칠 게 없다. 세기만 하고 목록에는 올리지 않는다
 import { normalizeCoachName } from "../coaches/accessToken";
 import { parseSessionCoachNames } from "../coaches/sessionCoachSync";
 import {
@@ -22,7 +23,20 @@ import { runSessionInstructorSyncWriteRequest } from "./sessionInstructorSyncWri
 
 const CANCELLED = "CANCELLED";
 
-export type GapReason = "unlinked" | "homonym" | "unknown";
+export type GapReason = "unlinked" | "homonym" | "unknown" | "pending";
+
+/**
+ * 칸에 적힌 값이 사람 이름이 아니라 "아직 안 정해짐" 표기인 경우. 운영현황에서 실제로 쓰이는 값들이라
+ * 명단 밖 이름으로 세면 숫자가 부풀어 진짜 등록 대상이 묻힌다(실측: 코치축 241건 중 209건).
+ * 기호·공백을 걷어낸 뒤 비교하므로 "미정 -", "( 예정 )" 같은 변형도 걸린다.
+ */
+const PENDING_TOKENS = new Set(["예정", "미정", "없음", "추후", "추후확정", "확정전", "협의중", "x", "n", "tbd", "na", "-"]);
+
+/** 미정 표기인지 판단한다. 값이 비면(기호만 남으면) 그것도 미정으로 본다. */
+export function isPendingName(name: string): boolean {
+  const bare = name.replace(/[()[\]{}<>·,/\s_.~!?]/g, "").toLowerCase();
+  return bare.length === 0 || PENDING_TOKENS.has(bare);
+}
 
 export interface EngagementGap {
   name: string;
@@ -85,7 +99,7 @@ export function diagnoseAxis<T extends { status: string }>(
   helpers: AxisHelpers
 ): AxisDiagnosis {
   const rows: EngagementGapRow[] = [];
-  const counts: Record<GapReason, number> = { unlinked: 0, homonym: 0, unknown: 0 };
+  const counts: Record<GapReason, number> = { unlinked: 0, homonym: 0, unknown: 0, pending: 0 };
   let namedSessions = 0;
 
   for (const session of sessions) {
@@ -104,13 +118,16 @@ export function diagnoseAxis<T extends { status: string }>(
       const id = helpers.resolve(name);
       if (id) {
         if (!linkedIds.has(id)) gaps.push({ name, reason: "unlinked" });
+      } else if (isPendingName(name)) {
+        gaps.push({ name, reason: "pending" });
       } else {
         gaps.push({ name, reason: helpers.isHomonym(name) ? "homonym" : "unknown" });
       }
     }
-    if (gaps.length === 0) continue;
-
+    // 집계는 미정까지 전부 센다(화면이 "미정 N건"으로 보여줘야 숫자가 어디로 갔는지 보인다).
     for (const gap of gaps) counts[gap.reason] += 1;
+    // 목록에는 손댈 거리가 있는 회차만 올린다 — 미정뿐이면 고칠 게 없다.
+    if (!gaps.some(gap => gap.reason !== "pending")) continue;
     rows.push({
       operationSessionId: session.operationSessionId,
       operationId: session.operationId,
