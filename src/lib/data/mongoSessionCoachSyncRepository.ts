@@ -162,13 +162,17 @@ export class MongoSessionCoachSyncRepository implements SessionCoachSyncReposito
     }, TXN_TIMEOUT_MS);
   }
 
-  async setSessionCoaches(operationSessionId: string, coachIds: ReadonlyArray<string>, today: Date): Promise<ApplySessionCoachesResult> {
+  // operationId는 URL/라우트가 쓰는 업무키(OperationSession.operationId, 예: manual-…)다.
+  // 투입의 앵커는 백필(readInputs)과 같은 OperationSession.id여야 sourceEngagementId가 수렴하므로,
+  // 업무키로 회차를 찾은 뒤 그 행의 id로 바꿔서 읽기·쓰기에 쓴다.
+  async setSessionCoaches(operationId: string, coachIds: ReadonlyArray<string>, today: Date): Promise<ApplySessionCoachesResult> {
     assertMongo(activityContext.getStore(), "ACTIVITY_CONTEXT_REQUIRED");
     return this.transaction(async (session) => {
       await lockMongoCoachCatalog(this.store, session);
       // 읽기+적용을 한 트랜잭션에서: 그 회차·기존 투입을 읽어 선택 집합으로 맞춘다.
-      const operation = await this.store.one("OperationSession", { _id: operationSessionId, deletedAt: null }, session);
+      const operation = await this.store.one("OperationSession", { operationId, deletedAt: null }, session);
       assertMongo(operation, "SESSION_COACH_SYNC_SESSION_MISSING");
+      const operationSessionId = operation.id as string;
       const course = operation.courseRecordId ? await this.store.one("Course", { _id: operation.courseRecordId as string }, session) : null;
       const engagementRows = await this.store.scan("CoachEngagement", { operationSessionId }, session);
       const existing: ExistingSessionEngagement[] = engagementRows.map((row) => ({

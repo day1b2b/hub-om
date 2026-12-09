@@ -24,6 +24,8 @@ export interface SessionCoachSyncRepository {
   /**
    * ②/S1: 한 회차의 코치 투입을 '위키에서 선택된 coachId 집합'으로 맞춘다(입력 반영).
    * 그 회차의 기존 투입을 읽고 적용하는 과정을 한 트랜잭션(카탈로그 락) 안에서 수행한다.
+   * 회차는 업무키 OperationSession.operationId(라우트 URL의 값, 예: manual-…)로 지목한다.
+   * 투입이 매달리는 앵커는 그 행의 OperationSession.id이며, 구현이 업무키에서 풀어 쓴다.
    */
-  setSessionCoaches(operationSessionId: string, coachIds: ReadonlyArray<string>, today: Date): Promise<ApplySessionCoachesResult>;
+  setSessionCoaches(operationId: string, coachIds: ReadonlyArray<string>, today: Date): Promise<ApplySessionCoachesResult>;
 }
