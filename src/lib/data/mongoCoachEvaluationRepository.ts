@@ -128,6 +128,27 @@ export class MongoCoachEvaluationRepository implements CoachEvaluationRepository
       return { evaluations, details, engagements, facts };
     });
   }
+  async listOperationBackedEngagementsForSessions(operationSessionIds: string[]) {
+    const ids = [...new Set(operationSessionIds.filter((value): value is string => typeof value === "string" && value.length > 0))];
+    if (ids.length === 0) return [];
+    return this.read(async session => {
+      // operationBacked = 운영현황 회차에서 동기화된 MANUAL 투입(sourceEngagementId=manual-session:…). 코치 투입현황과 같은 소스.
+      const rows = (await this.store.scan("CoachEngagement", { operationSessionId: { $in: ids }, source: "MANUAL" }, session))
+        .filter(row => typeof row.sourceEngagementId === "string" && (row.sourceEngagementId as string).startsWith("manual-session:"));
+      const coachIds = [...new Set(rows.map(row => row.coachId as string))];
+      const names = new Map(coachIds.length ? (await this.store.scan("Coach", { _id: { $in: coachIds } }, session)).map(row => [row.id as string, row.name as string]) : []);
+      return rows.map(row => ({
+        operationSessionId: row.operationSessionId as string,
+        engagementId: row.id as string,
+        coachId: row.coachId as string,
+        coachName: names.get(row.coachId as string) ?? "",
+        startDate: dateKey(row.startDate),
+        endDate: dateKey(row.endDate),
+        cancelled: row.status === "CANCELLED"
+      })).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.engagementId.localeCompare(b.engagementId));
+    });
+  }
+
   async getEvaluation(input: string, evaluationId: string) {
     const coachId = input.toLowerCase();
     return this.read(async session => {

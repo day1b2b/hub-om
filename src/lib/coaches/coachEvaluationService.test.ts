@@ -41,6 +41,7 @@ function fakeRepository() {
   const repository: CoachEvaluationRepository = {
     async getEngagement(_coachId, id) { return engagement(id); },
     async listForCoach() { calls.push("list"); return { evaluations: [...evaluations], details: [], engagements: ENGAGEMENTS, facts: [...facts] }; },
+    async listOperationBackedEngagementsForSessions() { calls.push("sessionEngagements"); return []; },
     async getEvaluation(_coachId, id) { return evaluations.find((item) => item.id === id) ?? null; },
     async createOmEvaluation(coachId, engagementId, input, actor) {
       calls.push("create");
@@ -131,6 +132,21 @@ test("정책 담당자는 담당을 알 수 없는 투입도 평가한다", asyn
     assert.deepEqual(list.body.writableEngagementIds, ENGAGEMENTS.map((item) => item.id));
     assert.equal((await service.createCoachEvaluationResponse(COACH, body(UNKNOWN), owner)).status, 200);
   }));
+});
+
+test("운영현황 회차 코치 조회는 OM·LD만 투입 매핑(코치·engagementId)을 받는다", async () => {
+  const { repository } = fakeRepository();
+  const sample = [{ operationSessionId: "sess-1", engagementId: ENDED, coachId: COACH, coachName: "가상코치", startDate: "2000-01-01", endDate: "2000-01-02", cancelled: false }];
+  repository.listOperationBackedEngagementsForSessions = async (ids) => (ids.includes("sess-1") ? sample : []);
+  await run(repository, async () => {
+    const forOm = await read(await service.listSessionCoachEngagementsResponse(["sess-1"], om));
+    assert.equal(forOm.body.canView, true);
+    assert.deepEqual(forOm.body.engagements, sample);
+    // OM·LD가 아니면 투입 매핑(어느 회차에 어떤 코치가 들어갔는지)도 주지 않는다 — 평가 원문과 같은 차단.
+    const forIntern = await read(await service.listSessionCoachEngagementsResponse(["sess-1"], intern));
+    assert.equal(forIntern.body.canView, false);
+    assert.deepEqual(forIntern.body.engagements, []);
+  });
 });
 
 test("끝나지 않은 투입·없는 투입·잘못된 입력은 거절한다", async () => {
