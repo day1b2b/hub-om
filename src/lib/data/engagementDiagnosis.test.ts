@@ -86,3 +86,37 @@ test("어긋난 회차는 최근 일정이 먼저 온다", () => {
   const result = diagnoseAxis([older, newer], idOf, helpers);
   assert.deepEqual(result.rows.map(row => row.operationSessionId), ["new", "old"]);
 });
+
+test("미정 표기는 명단 밖 이름이 아니라 pending으로 세고, 목록에는 올리지 않는다", () => {
+  const result = diagnoseAxis(
+    [
+      session({ operationSessionId: "row-pending", text: "예정" }),
+      session({ operationSessionId: "row-dash", text: "-" }),
+      session({ operationSessionId: "row-none", text: "없음" })
+    ],
+    idOf,
+    helpers
+  );
+  assert.equal(result.counts.pending, 3);
+  assert.equal(result.counts.unknown, 0);
+  assert.deepEqual(result.rows, []);
+});
+
+test("미정 표기와 진짜 이름이 같이 적혀 있으면 회차는 목록에 올라오고 미정도 표시된다", () => {
+  const result = diagnoseAxis([session({ text: "예정, 임종현" })], idOf, helpers);
+  assert.equal(result.rows.length, 1);
+  assert.deepEqual(result.rows[0].gaps, [
+    { name: "예정", reason: "pending" },
+    { name: "임종현", reason: "unlinked" }
+  ]);
+  assert.equal(result.counts.pending, 1);
+  assert.equal(result.counts.unlinked, 1);
+});
+
+test("미정 표기 판정은 기호·대소문자 변형도 걸러낸다", () => {
+  for (const text of ["미정", "( 예정 )", "TBD", "x", "N/A", "~"]) {
+    const result = diagnoseAxis([session({ text })], idOf, helpers);
+    assert.equal(result.counts.pending, 1, `pending이 아님: ${text}`);
+    assert.equal(result.counts.unknown, 0, `unknown으로 샘: ${text}`);
+  }
+});

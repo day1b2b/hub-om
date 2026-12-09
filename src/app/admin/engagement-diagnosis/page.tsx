@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppSidebar } from "@/components/AppSidebar";
 import { requireAdminSession } from "@/lib/auth/requireAdminSession";
+import { EngagementBackfillPanel } from "@/features/admin/EngagementBackfillPanel";
 import { diagnoseEngagements, type AxisDiagnosis, type EngagementGapRow, type GapReason } from "@/lib/data/engagementDiagnosis";
 
 export const dynamic = "force-dynamic";
@@ -11,13 +12,15 @@ export const dynamic = "force-dynamic";
 const REASON_LABEL: Record<GapReason, string> = {
   unlinked: "연결 안 됨",
   homonym: "동명이인",
-  unknown: "명단에 없음"
+  unknown: "명단에 없음",
+  pending: "미정"
 };
 
 const REASON_HINT: Record<GapReason, string> = {
-  unlinked: "이름은 명단에 있는데 투입이 비어 있습니다. 운영현황에서 그 칸을 한 번 다시 저장하면 연결됩니다.",
+  unlinked: "이름은 명단에 있는데 투입이 비어 있습니다. 아래 버튼으로 한 번에 연결할 수 있습니다.",
   homonym: "명단에 같은 이름이 둘 이상이라 누구인지 정할 수 없습니다. 노션에서 A·B로 구분해야 합니다.",
-  unknown: "명단에 없는 이름입니다. 노션에 등록하거나 오타를 고쳐야 합니다."
+  unknown: "명단에 없는 이름입니다. 노션에 등록하거나 오타를 고쳐야 합니다.",
+  pending: "사람 이름이 아니라 아직 안 정해졌다는 표기입니다(예정·미정·없음·- 등). 고칠 것이 없어 목록에는 올리지 않고 숫자만 셉니다."
 };
 
 function formatPeriod(startDate: Date, endDate: Date): string {
@@ -51,6 +54,7 @@ function AxisPanel({ title, axisHint, diagnosis, failed }: { title: string; axis
         <div className="detail-panel"><span>연결 안 됨</span><strong>{diagnosis.counts.unlinked}명</strong></div>
         <div className="detail-panel"><span>동명이인</span><strong>{diagnosis.counts.homonym}명</strong></div>
         <div className="detail-panel"><span>명단에 없음</span><strong>{diagnosis.counts.unknown}명</strong></div>
+        <div className="detail-panel"><span>미정 표기</span><strong>{diagnosis.counts.pending}건</strong></div>
       </div>
 
       {total === 0 ? (
@@ -125,6 +129,11 @@ export default async function EngagementDiagnosisPage() {
             </ul>
           </div>
         </div>
+
+        <EngagementBackfillPanel
+          unlinkedCoach={diagnosis.coach?.counts.unlinked ?? 0}
+          unlinkedInstructor={diagnosis.instructor?.counts.unlinked ?? 0}
+        />
 
         <AxisPanel
           title="실습코치"
