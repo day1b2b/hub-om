@@ -12337,7 +12337,7 @@ button.coach-doc-reserve-chip:disabled {
   }
 
   .sidebar {
-    align-items: center;
+    align-items: flex-start;
     display: flex;
     gap: 8px;
     height: auto;
