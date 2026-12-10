@@ -54,6 +54,7 @@ export default async function EggsPage({ searchParams }: EggsPageProps) {
       initialPart={parseEggPartQuery(query.part)}
       initialDeviceId={query.egg ?? null}
       currentUserName={session.user?.name ?? ""}
+      currentUserEmail={session.user?.email ?? ""}
       isAdmin={isAdmin}
       loadFailed={loadFailed}
     />

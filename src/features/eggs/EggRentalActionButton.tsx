@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { canManageEggRental, EGG_RENTAL_DENIED_MESSAGE } from "@/lib/data/eggs/eggRentalPermission";
 import type { EggRentalRecord } from "@/lib/data/eggs/eggTypes";
 import { callEggApi } from "./eggApi";
 import { formatRange } from "./eggDisplay";
 import type { EggRunAction } from "./EggRentalBoard";
+import { useEggViewer } from "./EggViewerContext";
 
 type RentalTone = "done" | "overdue" | "active" | "upcoming";
 
@@ -26,13 +28,33 @@ interface EggRentalActionButtonProps {
   runAction: EggRunAction;
 }
 
-/** 시작 전이면 예약 취소, 시작 후면 반납 처리. 되돌리기 어려워서 한 번 더 묻는다. */
+/**
+ * 시작 전이면 예약 취소, 시작 후면 반납 처리. 되돌리기 어려워서 한 번 더 묻는다.
+ * 본인(대여자·예약 등록자)이나 관리자가 아니면 버튼을 숨기지 않고 잠근다 — 눌렀을 때 이유를 알려준다.
+ */
 export function EggRentalActionButton({ rental, deviceLabel, today, pending, runAction }: EggRentalActionButtonProps) {
+  const viewer = useEggViewer();
   if (rental.returned) return <span className="egg-muted-text">-</span>;
 
   const summary = `${deviceLabel} · ${formatRange(rental.startDate, rental.returnDueDate)} · ${rental.borrowerName}`;
+  const isUpcoming = rental.startDate > today;
 
-  if (rental.startDate > today) {
+  if (!canManageEggRental(rental, viewer)) {
+    const action = isUpcoming ? "cancel" : "return";
+    return (
+      <button
+        type="button"
+        className={`${isUpcoming ? "assign-cancel-btn" : "assign-save-btn"} egg-action-locked`}
+        aria-disabled="true"
+        title={EGG_RENTAL_DENIED_MESSAGE[action]}
+        onClick={() => viewer.notifyDenied(EGG_RENTAL_DENIED_MESSAGE[action])}
+      >
+        {isUpcoming ? "예약 취소" : "반납 처리"}
+      </button>
+    );
+  }
+
+  if (isUpcoming) {
     return (
       <button
         type="button"
