@@ -359,7 +359,7 @@ export function OperationDetail({
                     <th>실습코치</th>
                     <th>만족도</th>
                     <th>패들렛</th>
-                    <th>평가</th>
+                    <th>실습코치 평가</th>
                     <th>삭제</th>
                   </tr>
                 </thead>
