@@ -76,25 +76,6 @@ export interface CoachEvaluationAverageInput {
   scores: CoachEvaluationScores;
 }
 
-/**
- * 운영현황 회차(OperationSession.id)에 연결된 operationBacked 투입 1건. 운영현황에서 코치 평가 입구를
- * 띄우기 위한 읽기 전용 조회 결과다. engagementId가 평가 앵커(= CoachEvaluation.engagementId)이며,
- * 코치 투입현황과 같은 소스(MANUAL·manual-session) — 여기서 새 투입·평가를 만들지 않는다.
- */
-export interface SessionCoachEngagement {
-  /** OperationSession.id(회차 앵커). */
-  operationSessionId: string;
-  /** CoachEngagement.id. 평가·사실 기록은 이 id로 쓴다. */
-  engagementId: string;
-  coachId: string;
-  coachName: string;
-  /** YYYY-MM-DD. 평가 가능 시점(종료 후) 판단에 쓴다. */
-  startDate: string;
-  endDate: string;
-  /** 취소된 투입(status=CANCELLED). 새 평가는 막고, 기존 평가 열람만 허용한다. */
-  cancelled: boolean;
-}
-
 export type CoachEvaluationErrorCode = "ENGAGEMENT_NOT_FOUND" | "ALREADY_EVALUATED" | "EVALUATION_NOT_FOUND" | "FACT_NOT_FOUND";
 
 export class CoachEvaluationError extends Error {
@@ -117,8 +98,6 @@ export class CoachEvaluationError extends Error {
 export interface CoachEvaluationRepository {
   getEngagement(coachId: string, engagementId: string): Promise<CoachEvaluationEngagementRef | null>;
   listForCoach(coachId: string): Promise<{ evaluations: CoachEvaluationRecord[]; details: CoachEngagementDetailRecord[]; engagements: CoachEvaluationEngagementRef[]; facts: CoachFactRecordView[] }>;
-  /** 운영현황 회차(OperationSession.id)들에 연결된 operationBacked(MANUAL·manual-session) 투입을 코치별로 돌려준다(읽기 전용). */
-  listOperationBackedEngagementsForSessions(operationSessionIds: string[]): Promise<SessionCoachEngagement[]>;
   getEvaluation(coachId: string, evaluationId: string): Promise<CoachEvaluationRecord | null>;
   createOmEvaluation(coachId: string, engagementId: string, input: CoachOmEvaluationInput, actor: CoachEvaluationActor): Promise<CoachEvaluationRecord>;
   updateOmEvaluation(coachId: string, evaluationId: string, input: CoachOmEvaluationInput, actor: CoachEvaluationActor): Promise<CoachEvaluationRecord>;
