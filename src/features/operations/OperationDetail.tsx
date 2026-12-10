@@ -18,6 +18,7 @@ import { EditableOnsiteOmCell } from "./EditableOnsiteOmCell";
 import { EditableResourceRow } from "./EditableResourceRow";
 import { EditableRoundResourceCell } from "./EditableRoundResourceCell";
 import { EditableSessionNamesCell } from "./EditableSessionNamesCell";
+import { SessionCoachEvaluationCell } from "./SessionCoachEvaluationCell";
 import { EditableSessionRegionCell } from "./EditableSessionRegionCell";
 import { EditableSessionScheduleCell } from "./EditableSessionScheduleCell";
 import { EditableToolsItem } from "./EditableToolsItem";
@@ -358,6 +359,7 @@ export function OperationDetail({
                     <th>실습코치</th>
                     <th>만족도</th>
                     <th>패들렛</th>
+                    <th>평가</th>
                     <th>삭제</th>
                   </tr>
                 </thead>
@@ -423,6 +425,11 @@ export function OperationDetail({
                         label="패들렛"
                         operationId={courseOperation.operationId}
                         value={courseOperation.padletLink}
+                      />
+                      <SessionCoachEvaluationCell
+                        coachNameToId={coachNameToId}
+                        coachText={courseOperation.coach}
+                        operationSessionId={courseOperation.id}
                       />
                       <td>
                         <DeleteRoundButton

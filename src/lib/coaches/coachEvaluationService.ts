@@ -95,6 +95,19 @@ export async function listCoachEvaluationsResponse(coachId: string, user: CoachE
   });
 }
 
+/**
+ * 운영현황 회차(OperationSession.id)들에 연결된 operationBacked 투입을 코치별로 돌려준다.
+ * 운영현황 화면의 코치 평가 입구용(읽기 전용). 평가 원문이 아니라 투입 메타(코치·engagementId·기간)만 주며,
+ * 실제 평가 열람·쓰기는 코치별 /api/coaches/[id]/evaluations가 그대로 담당한다(같은 레코드).
+ * 평가를 볼 수 없는 사람(OM·LD 아님)에게는 투입 매핑도 주지 않는다(canView=false, 빈 목록).
+ */
+export async function listSessionCoachEngagementsResponse(operationSessionIds: string[], user: CoachEvaluationSessionUser) {
+  const viewer = await resolveCoachEvaluationViewer(user);
+  if (!canViewCoachEvaluations(viewer)) return json({ ok: true, canView: false, today: seoulTodayKey(), engagements: [] });
+  const engagements = await getCoachEvaluationRepository().listOperationBackedEngagementsForSessions(operationSessionIds);
+  return json({ ok: true, canView: true, today: seoulTodayKey(), engagements });
+}
+
 /** 투입이력 중복정리(P1c)에서 '숨기면 안 되는' 줄 — 평가(OM)·사실기록·디테일이 달린 engagementId 집합. */
 export async function listEvaluatedEngagementIds(coachId: string): Promise<Set<string>> {
   const { evaluations, details, facts } = await getCoachEvaluationRepository().listForCoach(coachId);
