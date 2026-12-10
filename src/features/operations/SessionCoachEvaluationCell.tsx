@@ -49,7 +49,7 @@ export function SessionCoachEvaluationCell({
   // 실습코치 이름이 하나도 없는 회차는 평가할 대상이 없어 버튼을 숨긴다.
   const hasCoach = !!(coachText && coachText.trim());
   return (
-    <td className="session-eval-cell" style={{ textAlign: "center" }}>
+    <td>
       {hasCoach ? (
         <button
           type="button"
