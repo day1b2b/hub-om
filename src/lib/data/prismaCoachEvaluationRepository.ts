@@ -122,6 +122,26 @@ export class PrismaCoachEvaluationRepository implements CoachEvaluationRepositor
     return { evaluations: evaluations.map(toRecord), details: details.map(toDetail), engagements: engagements.map(toEngagementRef), facts: facts.map(toFact) };
   }
 
+  async listOperationBackedEngagementsForSessions(operationSessionIds: string[]) {
+    const ids = [...new Set(operationSessionIds.filter((value) => typeof value === "string" && value.length > 0))];
+    if (ids.length === 0) return [];
+    const rows = await getPrismaClient().coachEngagement.findMany({
+      // operationBacked = 운영현황 회차에서 동기화된 MANUAL 투입(sourceEngagementId=manual-session:…). 코치 투입현황과 같은 소스.
+      where: { operationSessionId: { in: ids }, source: "MANUAL", sourceEngagementId: { startsWith: "manual-session:" } },
+      select: { id: true, coachId: true, operationSessionId: true, startDate: true, endDate: true, status: true, coach: { select: { name: true } } },
+      orderBy: [{ startDate: "asc" }, { id: "asc" }]
+    });
+    return rows.map((row) => ({
+      operationSessionId: row.operationSessionId as string,
+      engagementId: row.id,
+      coachId: row.coachId,
+      coachName: row.coach.name,
+      startDate: dateKey(row.startDate),
+      endDate: dateKey(row.endDate),
+      cancelled: row.status === "CANCELLED"
+    }));
+  }
+
   async getEvaluation(coachId: string, evaluationId: string) {
     const row = await getPrismaClient().coachEvaluation.findFirst({ where: { id: evaluationId, coachId, source: "OM", deletedAt: null } });
     return row ? toRecord(row) : null;

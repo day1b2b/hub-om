@@ -81,6 +81,7 @@
   "GET /api/coaches": "tracked",
   "POST /api/coaches": "tracked",
   "POST /api/coaches/add-by-link": "tracked",
+  "GET /api/coaches/session-engagements": "tracked",
   "GET /api/company-wiki/business-info": "tracked",
   "POST /api/company-wiki/business-info": "tracked",
   "POST /api/company-wiki/invoice-link": "tracked",
