@@ -114,13 +114,13 @@ function SessionCoachEvaluationModal({
     <div onClick={onClose} role="presentation" style={overlayStyle}>
       <div aria-modal="true" onClick={(event) => event.stopPropagation()} role="dialog" style={modalStyle}>
         <header style={modalHeaderStyle}>
-          <strong>코치 평가</strong>
+          <strong>실습코치 평가</strong>
           <button aria-label="닫기" onClick={onClose} style={closeButtonStyle} type="button">×</button>
         </header>
         <div style={modalBodyStyle}>
           {state.status === "loading" ? <p style={noteStyle}>불러오는 중…</p> : null}
           {state.status === "error" ? <p style={noteStyle}>평가 정보를 불러오지 못했어요. 다시 시도해 주세요.</p> : null}
-          {state.status === "ready" && !state.canView ? <p style={noteStyle}>코치 평가는 OM·LD만 볼 수 있어요.</p> : null}
+          {state.status === "ready" && !state.canView ? <p style={noteStyle}>실습코치 평가는 OM·LD만 볼 수 있어요.</p> : null}
           {empty ? <p style={noteStyle}>이 회차에 연결된 코치 투입이 없어요.</p> : null}
           {state.status === "ready" && state.canView
             ? state.engagements.map((engagement) => (
@@ -175,8 +175,8 @@ const overlayStyle: React.CSSProperties = {
 const modalStyle: React.CSSProperties = {
   background: "#fff",
   borderRadius: 14,
-  width: 440,
-  maxWidth: "100%",
+  width: 700,
+  maxWidth: "92vw",
   maxHeight: "88vh",
   overflow: "auto",
   boxShadow: "0 10px 40px rgba(0,0,0,0.2)"
