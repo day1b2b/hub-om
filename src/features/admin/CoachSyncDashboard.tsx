@@ -223,7 +223,7 @@ function SyncResultView({
       </div>
 
       <p className="sync-summary-line">
-        {sourceName} {result.totalRows}명 신규 {result.created}명 업데이트 {result.updated}명 스킵 {result.skipped}건
+        {sourceName} {result.totalRows}명 신규 {result.created}명 업데이트 {result.updated}명 변경 없음 {result.unchanged}명 스킵 {result.skipped}건
       </p>
       {!hasChanges ? (
         <p className="sync-summary-empty">변경 사항이 없습니다. DB와 {sourceName}이(가) 일치합니다.</p>
@@ -233,6 +233,7 @@ function SyncResultView({
         <Stat label="읽은 행" value={result.totalRows} />
         <Stat label="생성" value={result.created} tone="create" />
         <Stat label="수정" value={result.updated} tone="update" />
+        <Stat label="변경 없음" value={result.unchanged} />
         <Stat label="건너뜀" value={result.skipped} />
         <Stat label="오류" value={result.errors} tone={result.errors > 0 ? "error" : undefined} />
       </dl>
