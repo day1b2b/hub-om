@@ -1,8 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import { getPrismaClient } from "./prisma";
 import type { InstructorNotionMatch, InstructorNotionRecord, InstructorNotionSyncRepository } from "./instructorNotionSyncRepository";
+import { instructorNotionChanged } from "../instructors/instructorNotionChange";
 
-const select = { id: true, recruitAvoid: true, instructorName: true } as const;
+const select = { id: true, recruitAvoid: true, instructorName: true, notionNo: true, notionId: true, notionProfile: true } as const;
 
 /** Preserve the original PG read/update sequence; Mongo's row transaction is a separate guarantee. */
 export class PrismaInstructorNotionSyncRepository implements InstructorNotionSyncRepository {
@@ -16,9 +17,11 @@ export class PrismaInstructorNotionSyncRepository implements InstructorNotionSyn
     return { target: legacy, by: legacy ? "legacy" : "none" };
   }
 
-  async applyRecord(record: InstructorNotionRecord): Promise<"created" | "updated"> {
+  async applyRecord(record: InstructorNotionRecord): Promise<"created" | "updated" | "unchanged"> {
     const prisma = getPrismaClient();
     const { target } = await this.findMatch(record);
+    // 바뀐 칸이 없으면 쓰지 않는다 — 안 그러면 매일 자동 실행이 기존 강사 전원을 다시 쓴다.
+    if (target && !instructorNotionChanged(target, record)) return "unchanged";
     const { name, notionNo, note } = record;
     const data = {
       notionNo,

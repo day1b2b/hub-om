@@ -36,7 +36,7 @@ test("instructor workflow preserves initialization, row failures and mapping fai
     applied++; return "created";
   } });
   const result = await runNotionInstructorSync([page("One", 1), page("Two", 2), {}, page("Three", 3)], repo, false);
-  assert.deepEqual(result, { totalRows: 4, created: 2, updated: 0, skipped: 1, errors: 1, errorDetail: ["INSTRUCTOR_NOTION_ROW_FAILED"], changes: undefined });
+  assert.deepEqual(result, { totalRows: 4, created: 2, updated: 0, unchanged: 0, skipped: 1, errors: 1, errorDetail: ["INSTRUCTOR_NOTION_ROW_FAILED"], changes: undefined });
   assert.equal(applied, 2);
   const corrupt = { get properties(): never { throw new Error("Private mapping payload"); } };
   await assert.rejects(runNotionInstructorSync([page(), corrupt], repo, false), { message: "INSTRUCTOR_NOTION_MAPPING_FAILED" });

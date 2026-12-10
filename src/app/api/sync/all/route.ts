@@ -37,6 +37,7 @@ async function runAll(dryRun: boolean): Promise<SyncResult> {
     totalRows: notion.totalRows + engagements.totalRows,
     created: notion.created + engagements.created,
     updated: notion.updated + engagements.updated,
+    unchanged: notion.unchanged + engagements.unchanged,
     skipped: notion.skipped + engagements.skipped,
     errors: notion.errors + engagements.errors,
     errorDetail: [...notion.errorDetail, ...engagements.errorDetail],
