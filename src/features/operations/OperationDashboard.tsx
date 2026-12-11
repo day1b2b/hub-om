@@ -654,6 +654,7 @@ const OPERATIONS_CSV_HEADERS = [
   "LD",
   "시작일",
   "종료일",
+  "교육시간",
   "강사",
   "장소",
   "실습코치",
@@ -687,8 +688,9 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
     summarizeText(group.operations, (operation) => operation.ld, "미정"),
     group.startDate,
     group.endDate,
+    sessionValuesLabel(group.operations, (operation) => operation.timeText),
     summarizeInstructors(group.operations),
-    regionsLabel(group.operations),
+    sessionValuesLabel(group.operations, (operation) => operation.region),
     summarizeText(group.operations, (operation) => operation.coach),
     summarizeText(group.operations, (operation) => operation.onsiteRequired),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasSatisfactionSurvey)),
@@ -732,11 +734,11 @@ function padletLinksLabel(operations: OperationSession[]): string {
 }
 
 /**
- * 엑셀 "장소" 열. 장소는 회차마다 따로 저장되므로 "상이"로 묶지 않고 회차별 장소를 겹치지 않게 모아 보여준다.
+ * 엑셀 "교육시간"·"장소" 열. 회차마다 따로 저장되는 값이라 "상이"로 묶지 않고 회차별 값을 겹치지 않게 모아 보여준다.
  */
-function regionsLabel(operations: OperationSession[]): string {
-  const regions = unique(operations.map((operation) => (operation.region ?? "").trim()).filter(Boolean));
-  return regions.length > 0 ? regions.join(", ") : "-";
+function sessionValuesLabel(operations: OperationSession[], getValue: (operation: OperationSession) => string | undefined): string {
+  const values = unique(operations.map((operation) => (getValue(operation) ?? "").trim()).filter(Boolean));
+  return values.length > 0 ? values.join(", ") : "-";
 }
 
 function requiredLabel(value: string): string {
