@@ -635,6 +635,7 @@ function getPageNumbers(current: number, total: number): Array<number | "ellipsi
 const OPERATIONS_CSV_HEADERS = [
   "#",
   "교육형태",
+  "과정코드",
   "코스ID",
   "기업",
   "과정명",
@@ -646,6 +647,7 @@ const OPERATIONS_CSV_HEADERS = [
   "강의관리 링크",
   "결과보고서 링크",
   "드라이브 링크",
+  "패들렛 링크",
   "OM 파트",
   "OM",
   "OM(현장운영)",
@@ -657,7 +659,6 @@ const OPERATIONS_CSV_HEADERS = [
   "현장 투입 여부",
   "만족도 여부",
   "만족도(전체)",
-  "만족도(강사)",
   "결과보고서 여부",
   "매출(코스ID기준)"
 ];
@@ -666,6 +667,7 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
   const rows = courseGroups.map((group, index) => [
     `${index + 1}`,
     summarizeText(group.operations, (operation) => operation.educationFormat),
+    summarizeText(group.operations, (operation) => operation.processId ?? ""),
     group.courseId || "검토필요",
     group.companyName,
     group.courseName,
@@ -677,6 +679,7 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
     isSafeHttpUrl(group.lectureManagementNote) ? group.lectureManagementNote : "-",
     isSafeHttpUrl(group.resultReportLink) ? group.resultReportLink : "-",
     isSafeHttpUrl(group.driveLink) ? group.driveLink : "-",
+    padletLinksLabel(group.operations),
     omPartsLabel(group.operations, partByPersonKey),
     summarizeText(group.operations, (operation) => operation.om, "배정필요"),
     summarizeText(group.operations, (operation) => resolveOnsiteOm(operation)),
@@ -688,9 +691,6 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
     summarizeText(group.operations, (operation) => operation.onsiteRequired),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasSatisfactionSurvey)),
     formatSatisfactionValue(average(satisfactionValues(group.operations, (operation) => operation.avgSatisfaction))),
-    formatSatisfactionValue(
-      average(satisfactionValues(group.operations, (operation) => operation.instructorSatisfaction))
-    ),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasResultReport)),
     formatMoney(sumRevenueByCourseId(group.operations))
   ]);
@@ -719,6 +719,14 @@ function omPartsLabel(operations: OperationSession[], partByPersonKey: Record<st
   if (names.length === 0) return "-";
   const parts = unique(names.map((name) => partByPersonKey[normalizePersonKey(name)] ?? "미등록"));
   return parts.join(", ");
+}
+
+/**
+ * 엑셀 "패들렛 링크" 열. 패들렛은 회차마다 따로 저장되므로 회차별 링크를 겹치지 않게 모아 보여준다.
+ */
+function padletLinksLabel(operations: OperationSession[]): string {
+  const links = unique(operations.map((operation) => (operation.padletLink ?? "").trim()).filter(isSafeHttpUrl));
+  return links.length > 0 ? links.join(", ") : "-";
 }
 
 function requiredLabel(value: string): string {
