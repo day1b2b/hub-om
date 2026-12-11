@@ -655,6 +655,7 @@ const OPERATIONS_CSV_HEADERS = [
   "시작일",
   "종료일",
   "강사",
+  "장소",
   "실습코치",
   "현장 투입 여부",
   "만족도 여부",
@@ -687,6 +688,7 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
     group.startDate,
     group.endDate,
     summarizeInstructors(group.operations),
+    regionsLabel(group.operations),
     summarizeText(group.operations, (operation) => operation.coach),
     summarizeText(group.operations, (operation) => operation.onsiteRequired),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasSatisfactionSurvey)),
@@ -727,6 +729,14 @@ function omPartsLabel(operations: OperationSession[], partByPersonKey: Record<st
 function padletLinksLabel(operations: OperationSession[]): string {
   const links = unique(operations.map((operation) => (operation.padletLink ?? "").trim()).filter(isSafeHttpUrl));
   return links.length > 0 ? links.join(", ") : "-";
+}
+
+/**
+ * 엑셀 "장소" 열. 장소는 회차마다 따로 저장되므로 "상이"로 묶지 않고 회차별 장소를 겹치지 않게 모아 보여준다.
+ */
+function regionsLabel(operations: OperationSession[]): string {
+  const regions = unique(operations.map((operation) => (operation.region ?? "").trim()).filter(Boolean));
+  return regions.length > 0 ? regions.join(", ") : "-";
 }
 
 function requiredLabel(value: string): string {
