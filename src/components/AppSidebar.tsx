@@ -47,16 +47,27 @@ export function AppSidebar({ label = "Operations", teamScope }: AppSidebarProps)
   const isMicRentalPage = pathname?.startsWith("/mics") ?? false;
   // 운영물품 관리는 접을 수 있게 두되, 지금은 펼친 상태가 기본이다
   const [supplyOpen, setSupplyOpen] = useState(true);
+  // 1080px 이하(휴대폰·좁은 창)에서만 쓰는 메뉴 펼침 상태. 데스크톱에서는 버튼이 숨겨져 영향이 없다
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isOmManagePage = pathname?.startsWith("/om-request/manage") ?? false;
   const isOmRequestPage = !isOmManagePage && (pathname?.startsWith("/om-request") ?? false);
 
   return (
-    <aside className="sidebar" aria-label="hub-om 메뉴">
+    <aside className={mobileMenuOpen ? "sidebar sidebar--menu-open" : "sidebar"} aria-label="hub-om 메뉴">
       <Link className="brand" href="/dashboard">
         <div>
           <strong>Hello{displayName ? `, ${displayName}` : ""}!</strong>
         </div>
       </Link>
+      <button
+        type="button"
+        className="sidebar-menu-toggle"
+        aria-controls="hub-om-nav-list"
+        aria-expanded={mobileMenuOpen}
+        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+      >
+        {mobileMenuOpen ? "✕ 닫기" : "☰ 메뉴"}
+      </button>
       {displayName ? (
         <button
           type="button"
@@ -66,7 +77,14 @@ export function AppSidebar({ label = "Operations", teamScope }: AppSidebarProps)
           로그아웃
         </button>
       ) : null}
-      <nav className="nav-list">
+      <nav
+        className="nav-list"
+        id="hub-om-nav-list"
+        onClick={(event) => {
+          // 모바일에서 메뉴를 고르면 펼친 메뉴를 닫는다
+          if ((event.target as HTMLElement).closest("a")) setMobileMenuOpen(false);
+        }}
+      >
         <div className="nav-section">
           <div className="nav-section-title">대시보드</div>
           <Link className={isMyDashboardPage ? "active" : ""} data-icon="👤" href="/me">내 대시보드</Link>
