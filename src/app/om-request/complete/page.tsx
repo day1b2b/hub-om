@@ -11,11 +11,21 @@ interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function Field({ label, value, wide }: { label: string; value?: string | number; wide?: boolean }) {
+function Field({ label, value, wide, link }: { label: string; value?: string | number; wide?: boolean; link?: boolean }) {
+  const text = value ? String(value) : "";
+  const isUrl = link && /^https?:\/\//i.test(text);
   return (
     <label className={wide ? "wide-field" : ""}>
       <span>{label}</span>
-      <div className="om-confirm-field">{value || "-"}</div>
+      <div className="om-confirm-field" title={text || undefined}>
+        {isUrl ? (
+          <a href={text} rel="noopener noreferrer" target="_blank">
+            {text}
+          </a>
+        ) : (
+          text || "-"
+        )}
+      </div>
     </label>
   );
 }
@@ -67,8 +77,8 @@ async function renderOmRequestCompletePage({ searchParams }: Props) {
                 <Field label="코스 ID" value={request.courseId} />
                 <Field label="과정명" value={request.courseName} />
                 <Field label="강사명" value={request.instructorName} />
-                <Field wide label="싱크업 시트 링크" value={request.syncupLink} />
-                <Field wide label="드라이브 링크" value={request.driveLink} />
+                <Field wide link label="싱크업 시트 링크" value={request.syncupLink} />
+                <Field wide link label="드라이브 링크" value={request.driveLink} />
               </div>
             </div>
 

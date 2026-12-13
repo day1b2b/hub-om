@@ -1685,6 +1685,7 @@ select {
 .operation-form-grid label,
 .om-session-toolbar label,
 .name-select-field {
+  align-content: start;
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -13737,15 +13738,28 @@ button.coach-doc-reserve-chip:disabled {
   background: var(--surface-strong);
   border: 1px solid var(--line);
   border-radius: 7px;
+  box-sizing: border-box;
   color: var(--text);
   font-size: 13px;
-  min-height: 36px;
+  height: 36px;
+  min-width: 0;
+  overflow: hidden;
   padding: 8px 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-confirm-field a {
+  color: var(--blue);
+  text-decoration: underline;
 }
 
 .om-confirm-notes {
+  height: auto;
   line-height: 1.7;
   min-height: 80px;
+  overflow: visible;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 

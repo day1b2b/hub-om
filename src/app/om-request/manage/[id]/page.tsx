@@ -27,11 +27,21 @@ interface Props {
   params: Promise<{ id: string }>;
 }
 
-function Field({ label, value, wide }: { label: string; value?: string | number | null; wide?: boolean }) {
+function Field({ label, value, wide, link }: { label: string; value?: string | number | null; wide?: boolean; link?: boolean }) {
+  const text = value ? String(value) : "";
+  const isUrl = link && /^https?:\/\//i.test(text);
   return (
     <label className={wide ? "wide-field" : ""}>
       <span>{label}</span>
-      <div className="om-confirm-field">{value || "-"}</div>
+      <div className="om-confirm-field" title={text || undefined}>
+        {isUrl ? (
+          <a href={text} rel="noopener noreferrer" target="_blank">
+            {text}
+          </a>
+        ) : (
+          text || "-"
+        )}
+      </div>
     </label>
   );
 }
@@ -132,8 +142,8 @@ async function renderOmRequestDetailPage({ params }: Props, session: Awaited<Ret
                 <Field label="과정 카테고리 대분류" value={request.courseCategoryMajor || getCourseCategoryMajor(request.courseCategory)} />
                 <Field label="과정 카테고리 소분류" value={request.courseCategory} />
                 <Field label="사용 tool" value={request.tools} />
-                <Field wide label="싱크업 시트 링크" value={request.syncupLink} />
-                <Field wide label="드라이브 링크" value={request.driveLink} />
+                <Field wide link label="싱크업 시트 링크" value={request.syncupLink} />
+                <Field wide link label="드라이브 링크" value={request.driveLink} />
               </div>
             </div>
 
