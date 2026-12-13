@@ -12413,6 +12413,8 @@ button.coach-doc-reserve-chip:disabled {
     gap: 14px 12px;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     max-height: calc(100vh - 110px);
+    /* 아이폰 사파리: 주소창을 뺀 실제 보이는 높이 기준으로 계산해 맨 아래 로그아웃이 가려지지 않게 한다 */
+    max-height: calc(100dvh - 110px);
     overflow-y: auto;
     padding: 4px 0 8px;
   }
