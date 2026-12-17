@@ -301,7 +301,7 @@ const collaboration = { changeHistory: [], changeHistoryStatus: "disabled", disc
   discussionEmailCandidates: [], discussionIssues: [], discussionReferences: [], discussionSourceAvailability: { emailEnabled: false, slackEnabled: false },
   discussionStatus: "disabled", lectureReports: [], lectureReportStatus: "disabled" };
 function operationProps(coachOptions: string[]) {
-  return { coachOptions, collaboration, extraTools: [], instructorOptions: ["가상 가"], onsiteOmOptions: [], operation,
+  return { coachOptions, collaboration, extraTools: [], instructorOptions: ["가상 가"], onsiteOmPartOptions: { groups: [], myPart: null }, operation,
     personOptions: { ld: [], om: [] }, relatedOperations: [operation], sameCourseIdOperations: [operation], teamScope: "both" };
 }
 

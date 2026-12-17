@@ -40,6 +40,7 @@ import type {
 } from "@/lib/data/operationCollaboration";
 import { isSameCourse } from "@/lib/data/operationCalculations";
 import { COURSE_CATEGORY_GROUPS } from "@/lib/data/omRequest/omCourseCategoryOptions";
+import type { OnsiteOmPartOptions } from "@/lib/data/onsiteOmPartOptions";
 import type { PersonOptions } from "@/lib/data/personOptions";
 import { displayRoleAssigneeText } from "@/lib/data/roleAssignees";
 import { isNavigableHref } from "@/lib/links";
@@ -65,8 +66,8 @@ interface OperationDetailProps {
   instructorOptions?: string[];
   /** 유일 이름(동명이인 제외) → InstructorNote.id. 강사 셀 저장 시 투입(engagement) 반영에 쓴다. */
   instructorNameToId?: Readonly<Record<string, string>>;
-  /** 과정 카테고리 기준 후보 강사. 서버에서 계산해 넘긴다. */
-  onsiteOmOptions?: string[];
+  /** 현장운영 OM 선택용 파트별 OM 명단(퇴사자 제외)과 처음 보여줄 내 파트. 못 읽으면 groups가 비어 전체 OM 명단으로 대신한다. */
+  onsiteOmPartOptions?: OnsiteOmPartOptions;
   operation: OperationSession;
   personOptions?: PersonOptions;
   relatedOperations?: OperationSession[];
@@ -85,7 +86,7 @@ export function OperationDetail({
   extraTools = [],
   instructorOptions = [],
   instructorNameToId = {},
-  onsiteOmOptions,
+  onsiteOmPartOptions = { groups: [], myPart: null },
   operation,
   personOptions = { ld: [], om: [] },
   relatedOperations = [operation],
@@ -380,7 +381,8 @@ export function OperationDetail({
                         onsiteOm={courseOperation.onsiteOm}
                         onsiteRequired={courseOperation.onsiteRequired}
                         operationId={courseOperation.operationId}
-                        options={onsiteOmOptions ?? personOptions.om}
+                        options={personOptions.om}
+                        partOptions={onsiteOmPartOptions}
                       />
                       <EditableSessionRegionCell operationId={courseOperation.operationId} region={courseOperation.region} />
                       <EditableSessionScheduleCell

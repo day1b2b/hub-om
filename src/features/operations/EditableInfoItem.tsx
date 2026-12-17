@@ -185,26 +185,44 @@ interface NameSelectEditorProps {
   label: string;
   onChange: (nextValue: string) => void;
   options: string[];
+  /**
+   * 기본 명단을 묶음(파트 등)별로 나눠 고르게 할 때. 주면 줄마다 묶음 선택이 생기고 고른 묶음의 이름만 보여준다.
+   * 처음엔 저장된 이름이 든 묶음, 없으면 defaultLabel, 그것도 없으면 첫 묶음을 연다. groups가 비면 options를 그대로 쓴다.
+   */
+  primaryGroups?: { defaultLabel: null | string; groups: { label: string; options: string[] }[]; label: string };
   /** 가끔만 쓰는 두 번째 명단. 주면 줄마다 [기본 | 두 번째] 버튼이 생기고, 누른 쪽 명단만 보여준다. */
   secondary?: { label: string; options: string[]; primaryLabel: string };
   value: string;
 }
 
-export function NameSelectEditor({ fieldName, label, onChange, options, secondary, value }: NameSelectEditorProps) {
+export function NameSelectEditor({ fieldName, label, onChange, options, primaryGroups, secondary, value }: NameSelectEditorProps) {
   const [names, setNames] = useState(() => splitNames(value));
   // 줄마다 어느 명단에서 고르는지. 이미 저장된 이름이 두 번째 명단에만 있으면 그쪽으로 연다.
   const [useSecondary, setUseSecondary] = useState(() =>
     names.map((name) => !!secondary && !!name && !options.includes(name) && secondary.options.includes(name))
   );
-  const hasAnyOption = options.length > 0 || (secondary?.options.length ?? 0) > 0;
+  const groups = primaryGroups && primaryGroups.groups.length > 0 ? primaryGroups.groups : null;
+  const fallbackGroupLabel = groups
+    ? (groups.find((group) => group.label === primaryGroups?.defaultLabel) ?? groups[0]).label
+    : "";
+  // 줄마다 기본 명단의 어느 묶음에서 고르는지. groups가 없으면 쓰지 않는다.
+  const [groupLabels, setGroupLabels] = useState(() =>
+    names.map((name) => groups?.find((group) => !!name && group.options.includes(name))?.label ?? fallbackGroupLabel)
+  );
+  const hasAnyOption =
+    options.length > 0 || (groups?.some((group) => group.options.length > 0) ?? false) || (secondary?.options.length ?? 0) > 0;
 
   return (
     <div className="name-select-list">
       {names.map((name, index) => {
-        const rowOptions = useSecondary[index] && secondary ? secondary.options : options;
+        const showsGroups = !!groups && !(useSecondary[index] && secondary);
+        const rowOptions = useSecondary[index] && secondary ? secondary.options : groups ? groupOptions(index, name) : options;
+        const rowClassName = ["name-select-row", secondary ? "has-source-toggle" : "", groups ? "has-group-select" : ""]
+          .filter(Boolean)
+          .join(" ");
 
         return (
-          <div className={secondary ? "name-select-row has-source-toggle" : "name-select-row"} key={`${fieldName}-${index}`}>
+          <div className={rowClassName} key={`${fieldName}-${index}`}>
             {secondary ? (
               <div className="name-source-toggle" role="group" aria-label={`${label} ${index + 1} 명단`}>
                 <button aria-pressed={!useSecondary[index]} onClick={() => switchSource(index, false)} type="button">
@@ -214,6 +232,22 @@ export function NameSelectEditor({ fieldName, label, onChange, options, secondar
                   {secondary.label}
                 </button>
               </div>
+            ) : null}
+            {groups ? (
+              <select
+                aria-label={`${label} ${index + 1} ${primaryGroups?.label}`}
+                className="name-group-select"
+                disabled={!showsGroups}
+                onChange={(event) => switchGroup(index, event.target.value)}
+                value={showsGroups ? groupLabels[index] : ""}
+              >
+                {showsGroups ? null : <option value="">-</option>}
+                {groups.map((group) => (
+                  <option key={group.label} value={group.label}>
+                    {group.label}
+                  </option>
+                ))}
+              </select>
             ) : null}
             <select
               aria-label={`${label} ${index + 1}`}
@@ -252,11 +286,13 @@ export function NameSelectEditor({ fieldName, label, onChange, options, secondar
 
   function addName() {
     setUseSecondary((current) => [...current, false]);
+    setGroupLabels((current) => [...current, fallbackGroupLabel]);
     commit([...names, ""]);
   }
 
   function removeName(index: number) {
     setUseSecondary((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setGroupLabels((current) => current.filter((_, currentIndex) => currentIndex !== index));
     commit(names.filter((_, currentIndex) => currentIndex !== index));
   }
 
@@ -265,6 +301,20 @@ export function NameSelectEditor({ fieldName, label, onChange, options, secondar
     if (!!useSecondary[index] === nextUseSecondary) return;
     setUseSecondary((current) => current.map((flag, currentIndex) => (currentIndex === index ? nextUseSecondary : flag)));
     updateName(index, "");
+  }
+
+  // 묶음을 바꾸면 그 줄에 고른 이름은 비운다(명단 전환과 같은 이유).
+  function switchGroup(index: number, nextLabel: string) {
+    if (groupLabels[index] === nextLabel) return;
+    setGroupLabels((current) => current.map((groupLabel, currentIndex) => (currentIndex === index ? nextLabel : groupLabel)));
+    updateName(index, "");
+  }
+
+  // 고른 묶음의 이름. 저장된 이름이 어느 묶음에도 없으면(퇴사자 등) 지워지지 않게 맨 앞에 남겨 보여준다.
+  function groupOptions(index: number, name: string): string[] {
+    const groupNames = groups?.find((group) => group.label === groupLabels[index])?.options ?? [];
+    const isInAnyGroup = groups?.some((group) => group.options.includes(name)) ?? false;
+    return name && !isInAnyGroup && !groupNames.includes(name) ? [name, ...groupNames] : groupNames;
   }
 
   function updateName(index: number, nextName: string) {

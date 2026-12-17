@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { NameSelectEditor } from "./EditableInfoItem";
+import type { OnsiteOmPartOptions } from "@/lib/data/onsiteOmPartOptions";
 import type { OnsiteRequired } from "@/lib/data/operationTypes";
 import { displayRoleAssigneeText } from "@/lib/data/roleAssignees";
 
@@ -15,10 +16,13 @@ interface EditableOnsiteOmCellProps {
   onsiteOm: string;
   onsiteRequired: OnsiteRequired;
   operationId: string;
+  /** 전체 OM 명단. 파트별 명단을 못 읽었을 때 대신 보여주고, 외부인력 표시 판정에도 쓴다. */
   options: string[];
+  /** 파트를 골라 그 파트 OM을 고르게 하는 명단. 처음엔 내 파트를 연다. */
+  partOptions: OnsiteOmPartOptions;
 }
 
-export function EditableOnsiteOmCell({ coachOptions, om, onsiteOm, onsiteRequired, operationId, options }: EditableOnsiteOmCellProps) {
+export function EditableOnsiteOmCell({ coachOptions, om, onsiteOm, onsiteRequired, operationId, options, partOptions }: EditableOnsiteOmCellProps) {
   const router = useRouter();
   const effectiveValue = onsiteOm || om;
   const [isEditing, setIsEditing] = useState(false);
@@ -47,6 +51,11 @@ export function EditableOnsiteOmCell({ coachOptions, om, onsiteOm, onsiteRequire
           label="현장운영"
           onChange={setDraft}
           options={options}
+          primaryGroups={{
+            defaultLabel: partOptions.myPart,
+            groups: partOptions.groups.map((group) => ({ label: group.part, options: group.names })),
+            label: "파트"
+          }}
           secondary={{ label: "외부인력", options: coachOptions, primaryLabel: "OM" }}
           value={draft}
         />

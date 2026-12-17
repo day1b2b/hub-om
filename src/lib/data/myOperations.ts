@@ -1,4 +1,5 @@
 import type { OmRequest } from "./omRequest/omRequestTypes";
+import { buildOnsiteOmPartOptions, type OnsiteOmPartOptions } from "./onsiteOmPartOptions";
 import type { OperationSession } from "./operationTypes";
 import { splitPersonNames } from "./personNames";
 import { listTeamUsers } from "./teamUsers/teamUserRepository";
@@ -26,28 +27,10 @@ export async function resolveOmNameByEmail(email: null | string | undefined): Pr
   return match?.name ?? null;
 }
 
-// 현장운영 OM 선택 목록을 로그인한 사람의 파트(team-users.json의 team)로 좁힌다.
-// 본인 소속 파트를 알 수 없으면(명단에 없거나 파트 미지정) fallbackOptions를 그대로 돌려준다.
-export async function resolveOnsiteOmOptionsByEmail(
-  email: null | string | undefined,
-  fallbackOptions: string[]
-): Promise<string[]> {
-  if (!email) return fallbackOptions;
-
-  const target = email.trim().toLowerCase();
-  if (!target) return fallbackOptions;
-
-  const users = await listTeamUsers();
-  const currentUser = users.find((user) => user.email.trim().toLowerCase() === target);
-
-  if (!currentUser?.team) return fallbackOptions;
-
-  const partOmNames = users
-    .filter((user) => user.role === "om" && user.team === currentUser.team)
-    .map((user) => user.name.trim())
-    .filter(Boolean);
-
-  return [...new Set(partOmNames)].sort((a, b) => a.localeCompare(b, "ko-KR"));
+// 현장운영 OM 선택용 파트별 OM 명단과 로그인한 사람의 파트(처음 보여줄 파트)를 구한다.
+// 퇴사자·예전 파트 값은 빼고, 다른 파트 OM도 파트를 바꿔 고를 수 있게 전 파트를 돌려준다.
+export async function resolveOnsiteOmPartOptionsByEmail(email: null | string | undefined): Promise<OnsiteOmPartOptions> {
+  return buildOnsiteOmPartOptions(await listTeamUsers(), email);
 }
 
 // om(운영 담당) 또는 onsiteOm(현장운영 OM)에 해당 이름이 포함된 운영을 남긴다.
