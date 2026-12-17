@@ -1767,6 +1767,10 @@ select {
   grid-template-columns: auto minmax(0, 1fr) 34px 34px;
 }
 
+.name-select-row.has-source-toggle.has-group-select {
+  grid-template-columns: auto auto minmax(0, 1fr) 34px 34px;
+}
+
 .name-source-toggle {
   border: 1px solid var(--line);
   border-radius: 7px;

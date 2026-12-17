@@ -4,7 +4,7 @@ import { requireWorkspaceSession } from "@/lib/auth/requireWorkspaceSession";
 import { LocalJsonOperationRepository } from "@/lib/data/localJsonOperationRepository";
 import { isSameCourse, normalizeCourseId } from "@/lib/data/operationCalculations";
 import type { OperationCollaboration } from "@/lib/data/operationCollaboration";
-import { resolveOnsiteOmOptionsByEmail } from "@/lib/data/myOperations";
+import { resolveOnsiteOmPartOptionsByEmail } from "@/lib/data/myOperations";
 import { listCustomTools } from "@/lib/data/omRequest/omCustomToolsLocalRepository";
 import { getOmRequestRepository } from "@/lib/data/omRequest/omRequestRepositoryFactory";
 import { buildCoachRequestByOperationId, isCoachNotRequested } from "@/lib/data/omRequest/coachRequestStatus";
@@ -88,7 +88,7 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
   })();
   // 실습코치 드롭다운 추천용. coach-db(노션 실습코치 DB 동기화) 명단에서 가져온다.
   // 로컬 dev 등 DB 미연결이면 조용히 생략(자유 입력 그대로 저장된다).
-  // listCoaches/onsiteOmOptions는 서로 의존하지 않으므로 병렬로 가져온다.
+  // listCoaches/onsiteOmPartOptions는 서로 의존하지 않으므로 병렬로 가져온다.
   const coachRosterPromise = getCoachRepository()
     .listCoaches()
     .then((coaches) => {
@@ -106,7 +106,11 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
       return { options, nameToId };
     })
     .catch(() => ({ options: [] as string[], nameToId: {} as Record<string, string> }));
-  const onsiteOmOptionsPromise = resolveOnsiteOmOptionsByEmail(session.user?.email, personOptions.om);
+  // 부가 정보라 명단을 못 읽으면 빈 명단으로 두고, 화면은 전체 OM 명단으로 대신한다.
+  const onsiteOmPartOptionsPromise = resolveOnsiteOmPartOptionsByEmail(session.user?.email).catch(() => {
+    console.error("[operations] onsite OM part options unavailable");
+    return { groups: [], myPart: null };
+  });
 
   let operation = operations.find((candidate) => candidate.operationId === operationId);
   let allOperations = operations;
@@ -159,9 +163,9 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
       console.error("[operations] om requests unavailable");
       return false;
     });
-  const [coachRoster, onsiteOmOptions, surveyResults, teamByPersonKey, coachNotRequested] = await Promise.all([
+  const [coachRoster, onsiteOmPartOptions, surveyResults, teamByPersonKey, coachNotRequested] = await Promise.all([
     coachRosterPromise,
-    onsiteOmOptionsPromise,
+    onsiteOmPartOptionsPromise,
     surveyResultsPromise,
     teamByPersonKeyPromise,
     coachNotRequestedPromise
@@ -180,7 +184,7 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
       instructorOptions={instructorOptions}
       instructorNameToId={instructorNameToId}
       surveyResults={surveyResults}
-      onsiteOmOptions={onsiteOmOptions}
+      onsiteOmPartOptions={onsiteOmPartOptions}
       operation={operation}
       personOptions={personOptions}
       relatedOperations={relatedOperations}
