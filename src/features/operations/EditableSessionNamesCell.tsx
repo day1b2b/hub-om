@@ -18,6 +18,8 @@ interface EditableSessionNamesCellProps {
   placeholder: string;
   unmatchedHint: string;
   value: string;
+  /** 값이 비었을 때 보일 문구. 기본 "미정". */
+  emptyLabel?: string;
   /** 있으면(코치·강사 셀) 선택 이름을 위키 ID(coachId / InstructorNote.id)로 풀어 투입(engagement)까지 반영한다. 동명이인(맵에 없음)은 제외. */
   nameToId?: Record<string, string>;
 }
@@ -30,6 +32,7 @@ export function EditableSessionNamesCell({
   placeholder,
   unmatchedHint,
   value,
+  emptyLabel = "미정",
   nameToId
 }: EditableSessionNamesCellProps) {
   const router = useRouter();
@@ -53,7 +56,7 @@ export function EditableSessionNamesCell({
   return (
     <td className="round-resource-cell">
       <button className="session-cell-select" onClick={startEditing} ref={anchorRef} type="button">
-        {value || "미정"}
+        {value || emptyLabel}
       </button>
       {isEditing ? (
         <SessionFieldPopover anchorRef={anchorRef} onClose={cancelEditing}>

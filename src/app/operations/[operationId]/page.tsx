@@ -6,6 +6,8 @@ import { isSameCourse, normalizeCourseId } from "@/lib/data/operationCalculation
 import type { OperationCollaboration } from "@/lib/data/operationCollaboration";
 import { resolveOnsiteOmOptionsByEmail } from "@/lib/data/myOperations";
 import { listCustomTools } from "@/lib/data/omRequest/omCustomToolsLocalRepository";
+import { getOmRequestRepository } from "@/lib/data/omRequest/omRequestRepositoryFactory";
+import { buildCoachRequestByOperationId, isCoachNotRequested } from "@/lib/data/omRequest/coachRequestStatus";
 import { getOperationRepository } from "@/lib/data/operationRepositoryFactory";
 import { getInstructorNoteRepository } from "@/lib/data/instructorNoteRepositoryFactory";
 import { getCoachRepository } from "@/lib/data/coachRepositoryFactory";
@@ -147,11 +149,22 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
       console.error("[operations] team users unavailable");
       return {} as Record<string, string>;
     });
-  const [coachRoster, onsiteOmOptions, surveyResults, teamByPersonKey] = await Promise.all([
+  // 업무 요청에서 실습코치 요청을 N으로 받은 과정이면 코치 칸을 "미정" 대신 "없음"으로 보인다(판정 규칙은 coachRequestStatus.ts).
+  // 부가 정보라 읽기에 실패하면 기존 표시("미정")를 둔다.
+  const courseOperationIds = (relatedOperations.length > 0 ? relatedOperations : [operation]).map((candidate) => candidate.operationId);
+  const coachNotRequestedPromise = getOmRequestRepository()
+    .listOmRequests()
+    .then((requests) => isCoachNotRequested(courseOperationIds, buildCoachRequestByOperationId(requests)))
+    .catch(() => {
+      console.error("[operations] om requests unavailable");
+      return false;
+    });
+  const [coachRoster, onsiteOmOptions, surveyResults, teamByPersonKey, coachNotRequested] = await Promise.all([
     coachRosterPromise,
     onsiteOmOptionsPromise,
     surveyResultsPromise,
-    teamByPersonKeyPromise
+    teamByPersonKeyPromise,
+    coachNotRequestedPromise
   ]);
   const coachOptions = coachRoster.options;
   const coachNameToId = coachRoster.nameToId;
@@ -161,6 +174,7 @@ async function renderOperationDetailPage({ params, searchParams }: OperationDeta
     <OperationDetail
       coachOptions={coachOptions}
       coachNameToId={coachNameToId}
+      coachNotRequested={coachNotRequested}
       collaboration={collaboration}
       extraTools={listCustomTools()}
       instructorOptions={instructorOptions}
