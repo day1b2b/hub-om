@@ -5,9 +5,13 @@ import { resolveOmNameByEmail } from "@/lib/data/myOperations";
 import { normalizePersonKey } from "@/lib/data/roleAssignees";
 import { listOperationsCached } from "@/lib/data/operationListCache";
 import { getOperationRepository } from "@/lib/data/operationRepositoryFactory";
+import { buildCoachRequestByOperationId } from "@/lib/data/omRequest/coachRequestStatus";
+import { getOmRequestRepository } from "@/lib/data/omRequest/omRequestRepositoryFactory";
 import { getStoredTeamMemberRepository } from "@/lib/data/teamMemberRepositoryFactory";
 import { listTeamUsers } from "@/lib/data/teamUsers/teamUserRepository";
 import type { TeamUser } from "@/lib/data/teamUsers/teamUserTypes";
+import type { YN } from "@/lib/data/omRequest/omRequestTypes";
+import type { OperationSession } from "@/lib/data/operationTypes";
 import { filterOperationsByTeamScope, resolveTeamScope } from "@/lib/teamScope";
 import { runOperationPagesRequest } from "@/lib/data/operationPagesComposition";
 
@@ -26,13 +30,21 @@ async function renderOperationsPage({ searchParams }: OperationsPageProps) {
 
   const repository = getOperationRepository();
   const teamMemberRepository = getStoredTeamMemberRepository();
-  const [operations, ownerRoster, teamUsers, params, myOmName] = await Promise.all([
+  const [operations, ownerRoster, teamUsers, params, myOmName, coachRequestByOperationId] = await Promise.all([
     listOperationsCached(repository),
     teamMemberRepository.listResourceOwners(),
     listTeamUsers(),
     searchParams,
     // 로그인한 사람의 OM 이름. 내 대시보드(/me)와 같은 규칙을 쓴다 — 매핑을 두 벌 만들지 않는다.
-    resolveOmNameByEmail(session.user?.email)
+    resolveOmNameByEmail(session.user?.email),
+    // 실습코치 요청 N인 과정은 코치 칸을 "-" 대신 "없음"으로 보인다. 부가 정보라 읽기에 실패하면 기존 표시("-")를 둔다.
+    getOmRequestRepository()
+      .listOmRequests()
+      .then(buildCoachRequestByOperationId)
+      .catch(() => {
+        console.error("[operations] om requests unavailable");
+        return {};
+      })
   ]);
   const teamScope = resolveTeamScope(params, session, ownerRoster);
   const scopedOperations = filterOperationsByTeamScope(operations, teamScope, ownerRoster);
@@ -46,6 +58,7 @@ async function renderOperationsPage({ searchParams }: OperationsPageProps) {
 
   return (
     <OperationDashboard
+      coachRequestByOperationId={pickCoachRequests(coachRequestByOperationId, scopedOperations)}
       defaultPartFilter={defaultPartFilter}
       myOmName={myOmName}
       omRoster={omRoster}
@@ -55,6 +68,16 @@ async function renderOperationsPage({ searchParams }: OperationsPageProps) {
       teamScope={teamScope}
     />
   );
+}
+
+/** 화면에 보낼 범위(팀 스코프 안 회차)만 남긴다 — 다른 팀 회차 ID까지 클라이언트로 내려보내지 않는다. */
+function pickCoachRequests(coachRequestByOperationId: Record<string, YN>, operations: OperationSession[]): Record<string, YN> {
+  const picked: Record<string, YN> = {};
+  for (const operation of operations) {
+    const value = coachRequestByOperationId[operation.operationId];
+    if (value) picked[operation.operationId] = value;
+  }
+  return picked;
 }
 
 function findMyTeamUser(teamUsers: TeamUser[], email: null | string | undefined): TeamUser | undefined {
