@@ -39,6 +39,7 @@ import type {
   OperationDiscussionItem
 } from "@/lib/data/operationCollaboration";
 import { isSameCourse } from "@/lib/data/operationCalculations";
+import { COACH_NOT_REQUESTED_LABEL } from "@/lib/data/omRequest/coachRequestStatus";
 import { COURSE_CATEGORY_GROUPS } from "@/lib/data/omRequest/omCourseCategoryOptions";
 import type { OnsiteOmPartOptions } from "@/lib/data/onsiteOmPartOptions";
 import type { PersonOptions } from "@/lib/data/personOptions";
@@ -61,6 +62,8 @@ interface OperationDetailProps {
   coachOptions?: string[];
   /** 유일 이름(동명이인 제외) → 위키 coachId. 코치 셀 저장 시 투입(engagement) 반영에 쓴다. */
   coachNameToId?: Readonly<Record<string, string>>;
+  /** 업무 요청에서 실습코치 요청이 N인 과정. 코치 칸이 비면 "미정" 대신 "없음"으로 보인다. */
+  coachNotRequested?: boolean;
   collaboration: OperationCollaboration;
   extraTools?: string[];
   instructorOptions?: string[];
@@ -82,6 +85,7 @@ interface OperationDetailProps {
 export function OperationDetail({
   coachOptions = [],
   coachNameToId = {},
+  coachNotRequested = false,
   collaboration,
   extraTools = [],
   instructorOptions = [],
@@ -403,6 +407,7 @@ export function OperationDetail({
                         value={courseOperation.instructors}
                       />
                       <EditableSessionNamesCell
+                        emptyLabel={coachNotRequested ? COACH_NOT_REQUESTED_LABEL : "미정"}
                         field="coach"
                         label="실습코치"
                         nameToId={coachNameToId}
