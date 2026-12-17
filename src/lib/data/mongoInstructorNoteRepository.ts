@@ -3,6 +3,7 @@ import { MongoServerError, type ClientSession } from "mongodb";
 import type { InstructorNote, InstructorNoteRepository, InstructorNotionProfile } from "./instructorNoteRepository";
 import type { InstructorNotionRecord, InstructorNotionMatch, InstructorNotionSyncRepository } from "./instructorNotionSyncRepository";
 import { stripPiiFromNote } from "./instructorNotePii";
+import { instructorNotionChanged } from "../instructors/instructorNotionChange";
 import { encodeMongoRuntimeDocument, mongoRuntimeBlindIndex, MongoDbNull } from "./mongoRuntimeCodec";
 import { assertMongo, completeMongoRow, MongoOperationError, MongoOperationStore, type MongoOperationOptions, type MongoRow } from "./mongoOperationStore";
 import { assertMongoReadStoreReady } from "./mongoReadStore";
@@ -152,13 +153,16 @@ export class MongoInstructorNoteRepository implements InstructorNoteRepository, 
         return { target: previous ? {
           id: previous.id as string,
           instructorName: previous.instructorName as string,
-          recruitAvoid: previous.recruitAvoid as boolean
+          recruitAvoid: previous.recruitAvoid as boolean,
+          notionNo: previous.notionNo,
+          notionId: previous.notionId,
+          notionProfile: previous.notionProfile
         } : null, by };
       });
     } catch { throw new MongoOperationError("INSTRUCTOR_NOTION_ROW_FAILED"); }
   }
 
-  async applyRecord(record: InstructorNotionRecord): Promise<"created" | "updated"> {
+  async applyRecord(record: InstructorNotionRecord): Promise<"created" | "updated" | "unchanged"> {
     try {
       return await this.transaction(async session => {
         // Never reuse preview targets or a prior attempt's row. Both driver and
@@ -169,6 +173,14 @@ export class MongoInstructorNoteRepository implements InstructorNoteRepository, 
           match = await this.matchNotionRecord(record, session);
         }
         const { previous, notionNo } = match;
+        // 바뀐 칸이 없으면 쓰지 않는다(Prisma 구현과 같은 판정) — 매일 전원 다시 쓰기를 멈춘다.
+        if (previous && !instructorNotionChanged({
+          notionNo: previous.notionNo,
+          instructorName: previous.instructorName,
+          notionId: previous.notionId,
+          recruitAvoid: previous.recruitAvoid,
+          notionProfile: previous.notionProfile
+        }, record)) return "unchanged";
         const note = record.note;
         const fields: MongoRow = {
           notionNo,
