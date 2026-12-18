@@ -14,6 +14,7 @@ git fetch origin
 
 - 현재 브랜치가 `main` 또는 `dev`이면 직접 작업하지 않습니다.
 - 작업 브랜치는 기본적으로 최신 `dev`에서 만듭니다.
+- 급한 운영 버그(hotfix)만 최신 `main`에서 만듭니다. 순서는 `docs/collaboration/working-rules.md`의 배포 규칙을 따릅니다.
 - 이미 작업 브랜치에 있다면 기존 변경을 읽고, 사용자 변경을 되돌리지 않습니다.
 - `.env`, `.env.local`, 실제 원천 파일, `.local/`, `.omx/`, `.next/`의 본문은 출력하거나 커밋하지 않습니다.
 
