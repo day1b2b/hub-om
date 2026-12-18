@@ -183,7 +183,17 @@ dev
 2. 버그 수정만 넣고 `main`으로 PR을 만듭니다. PR 설명에 왜 정기 배포를 기다릴 수 없는지 적습니다.
 3. 검증이 통과하면 머지합니다. 이 머지가 바로 운영 배포입니다.
 4. 운영 화면에서 버그가 고쳐졌는지 확인합니다.
-5. `main` -> `dev` 동기화 PR을 머지합니다. 이 PR은 `main`에 머지되면 GitHub Actions(`Sync main to dev`)가 자동으로 만듭니다. 머지는 `Merge pull request`(머지 커밋)로 하고, Squash/Rebase는 쓰지 않습니다. 이 단계를 빠뜨리면 `dev`에 수정이 빠지고, 다음 정기 배포 때 충돌이 납니다.
+5. `main` 내용을 `dev`에 다시 합칩니다. 이 단계를 빠뜨리면 `dev`에 수정이 빠지고, 다음 정기 배포 때 충돌이 납니다.
+
+   ```bash
+   git fetch origin
+   git switch -c chore/20261218-main-to-dev-sync origin/main
+   git push -u origin chore/20261218-main-to-dev-sync
+   ```
+
+   - 위 브랜치로 `dev` 대상 PR을 만들고 `Merge pull request`(머지 커밋)로 머지합니다. Squash/Rebase는 쓰지 않습니다.
+   - GitHub 화면에서 `main`을 그대로 head로 골라 PR을 만들지 않습니다. 그 PR에서 충돌을 풀면 `main`에 커밋이 생겨 운영 배포가 일어납니다.
+   - 충돌이 나면 동기화 브랜치에서 풀고 push합니다.
 
 ### 체리픽 금지
 
@@ -197,7 +207,7 @@ dev
 ### AI 작업자 처리 기준
 
 - 사용자가 `급하게 배포해줘`, `버그라 바로 내보내줘`처럼 말하면 위 hotfix 순서를 따릅니다. 작업 브랜치는 `dev`가 아니라 최신 `main`에서 만듭니다.
-- hotfix PR을 머지한 뒤에는 자동으로 만들어진 `chore: main 변경을 dev에 동기화` PR 링크를 찾아 사용자에게 머지를 안내합니다. 자동 PR이 없으면 Actions의 `Sync main to dev` 실행 결과를 확인합니다.
+- hotfix PR을 머지한 뒤에는 위 5단계대로 `main` -> `dev` 동기화 PR까지 만들고, 사용자에게 PR 링크와 머지 방법을 안내합니다. 이 단계는 자동화되어 있지 않으므로 빠뜨리지 않습니다.
 - 사용자가 `dev`에 있는 특정 작업만 운영에 내보내 달라고 하면 체리픽하지 않고, 배포 담당자와 정기 배포를 앞당기도록 안내합니다.
 
 ## PR 생성 전 AI 작업자 체크리스트
