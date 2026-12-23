@@ -9,6 +9,8 @@ import { buildInstructorNameToIdMap, planSessionInstructorSync, planSessionInstr
 export interface SyncInstructorSessionInput {
   /** OperationSession.id (uuid) — InstructorEngagement.operationSessionId에 넣는다. */
   operationSessionId: string;
+  /** 라우트 URL이 쓰는 업무키(OperationSession.operationId, 예: manual-…). 회차 화면으로 이어주는 데만 쓴다. */
+  operationId?: string | null;
   courseName: string;
   instructorsText: string | null;
   startDate: Date;

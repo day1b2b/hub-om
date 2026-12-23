@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import { AppSidebar } from "@/components/AppSidebar";
 import { ExternalTableLink, isSafeHttpUrl } from "@/components/ExternalTableLink";
 import { SearchableSelect } from "@/components/SearchableSelect";
+import { COACH_NOT_REQUESTED_LABEL, isCoachNotRequested } from "@/lib/data/omRequest/coachRequestStatus";
 import { listBuiltinTools, splitToolsValue } from "@/lib/data/omRequest/omToolOptions";
+import type { YN } from "@/lib/data/omRequest/omRequestTypes";
 import { sumRevenueByCourseId } from "@/lib/data/operationCalculations";
 import type {
   EducationFormat,
@@ -35,6 +37,8 @@ export interface OmRosterEntry {
 }
 
 interface OperationDashboardProps {
+  /** 회차 operationId → 연결된 업무 요청의 실습코치 요청(Y/N). 요청 N인 과정은 코치 칸을 "-" 대신 "없음"으로 보인다. */
+  coachRequestByOperationId?: Record<string, YN>;
   /** LD·관리자용 파트 필터 기본값(멤버관리 등록 파트). 해당 없으면 null → 전체 파트 유지. */
   defaultPartFilter: null | string;
   /** 로그인한 사람의 OM 이름(명단에 없으면 null) — OM 필터 기본값으로 쓴다. */
@@ -96,7 +100,7 @@ function satisfactionSortValue(group: CourseGroup): null | number {
  * 어긋나면 사용자는 정렬이 고장난 것으로 읽는다.
  */
 const SORT_COLUMNS: Record<SortKey, { label: string; value: (group: CourseGroup) => null | number | string }> = {
-  coach: { label: "실습코치", value: (g) => summarizeText(g.operations, (o) => o.coach) },
+  coach: { label: "실습코치", value: (g) => g.coachText },
   companyName: { label: "기업", value: (g) => g.companyName },
   // 표시와 같은 폴백을 쓴다 — "검토필요"(코스ID 미입력)를 정렬로 모아 보는 게 이 칼럼 정렬의 주 용도다.
   courseId: { label: "코스ID", value: (g) => g.courseId || "검토필요" },
@@ -148,6 +152,7 @@ function compareGroups(a: CourseGroup, b: CourseGroup, key: SortKey, dir: "asc" 
 }
 
 export function OperationDashboard({
+  coachRequestByOperationId = {},
   defaultPartFilter,
   myOmName,
   omRoster,
@@ -259,12 +264,12 @@ export function OperationDashboard({
   const filteredOperations = baseFilteredOperations;
 
   const courseGroups = useMemo(() => {
-    const groups = groupOperationsByCourse(filteredOperations, today);
+    const groups = groupOperationsByCourse(filteredOperations, today, coachRequestByOperationId);
     if (!sort) return groups;   // 기본 = groupOperationsByCourse 의 최신 시작일 내림차순
 
     // ★ 페이지를 자르기 전에 전체를 정렬한다. 보이는 15건만 정렬하면 정렬이 아니라 착시다.
     return groups.slice().sort((a, b) => compareGroups(a, b, sort.key, sort.dir));
-  }, [filteredOperations, sort, today]);
+  }, [coachRequestByOperationId, filteredOperations, sort, today]);
 
   // 필터로 결과가 줄면 현재 페이지를 유효 범위로 클램프해 빈 페이지가 뜨지 않게 한다.
   const totalPages = Math.max(1, Math.ceil(courseGroups.length / pageSize));
@@ -581,7 +586,7 @@ export function OperationDashboard({
                       <td>{group.startDate}</td>
                       <td>{group.endDate}</td>
                       <td>{summarizeInstructors(group.operations)}</td>
-                      <td>{summarizeText(group.operations, (operation) => operation.coach)}</td>
+                      <td>{group.coachText}</td>
                       <td>{formatSatisfactionValue(average(satisfactionValues(group.operations, (operation) => operation.avgSatisfaction)))}</td>
                       <td>{formatMoney(sumRevenueByCourseId(group.operations))}</td>
                     </tr>
@@ -635,6 +640,7 @@ function getPageNumbers(current: number, total: number): Array<number | "ellipsi
 const OPERATIONS_CSV_HEADERS = [
   "#",
   "교육형태",
+  "과정코드",
   "코스ID",
   "기업",
   "과정명",
@@ -646,18 +652,20 @@ const OPERATIONS_CSV_HEADERS = [
   "강의관리 링크",
   "결과보고서 링크",
   "드라이브 링크",
+  "패들렛 링크",
   "OM 파트",
   "OM",
   "OM(현장운영)",
   "LD",
   "시작일",
   "종료일",
+  "교육시간",
   "강사",
+  "장소",
   "실습코치",
   "현장 투입 여부",
   "만족도 여부",
   "만족도(전체)",
-  "만족도(강사)",
   "결과보고서 여부",
   "매출(코스ID기준)"
 ];
@@ -666,6 +674,7 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
   const rows = courseGroups.map((group, index) => [
     `${index + 1}`,
     summarizeText(group.operations, (operation) => operation.educationFormat),
+    summarizeText(group.operations, (operation) => operation.processId ?? ""),
     group.courseId || "검토필요",
     group.companyName,
     group.courseName,
@@ -677,20 +686,20 @@ function downloadOperationsCsv(courseGroups: CourseGroup[], partByPersonKey: Rec
     isSafeHttpUrl(group.lectureManagementNote) ? group.lectureManagementNote : "-",
     isSafeHttpUrl(group.resultReportLink) ? group.resultReportLink : "-",
     isSafeHttpUrl(group.driveLink) ? group.driveLink : "-",
+    padletLinksLabel(group.operations),
     omPartsLabel(group.operations, partByPersonKey),
     summarizeText(group.operations, (operation) => operation.om, "배정필요"),
     summarizeText(group.operations, (operation) => resolveOnsiteOm(operation)),
     summarizeText(group.operations, (operation) => operation.ld, "미정"),
     group.startDate,
     group.endDate,
+    sessionValuesLabel(group.operations, (operation) => operation.timeText),
     summarizeInstructors(group.operations),
-    summarizeText(group.operations, (operation) => operation.coach),
+    sessionValuesLabel(group.operations, (operation) => operation.region),
+    group.coachText,
     summarizeText(group.operations, (operation) => operation.onsiteRequired),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasSatisfactionSurvey)),
     formatSatisfactionValue(average(satisfactionValues(group.operations, (operation) => operation.avgSatisfaction))),
-    formatSatisfactionValue(
-      average(satisfactionValues(group.operations, (operation) => operation.instructorSatisfaction))
-    ),
     requiredLabel(summarizeText(group.operations, (operation) => operation.hasResultReport)),
     formatMoney(sumRevenueByCourseId(group.operations))
   ]);
@@ -721,6 +730,22 @@ function omPartsLabel(operations: OperationSession[], partByPersonKey: Record<st
   return parts.join(", ");
 }
 
+/**
+ * 엑셀 "패들렛 링크" 열. 패들렛은 회차마다 따로 저장되므로 회차별 링크를 겹치지 않게 모아 보여준다.
+ */
+function padletLinksLabel(operations: OperationSession[]): string {
+  const links = unique(operations.map((operation) => (operation.padletLink ?? "").trim()).filter(isSafeHttpUrl));
+  return links.length > 0 ? links.join(", ") : "-";
+}
+
+/**
+ * 엑셀 "교육시간"·"장소" 열. 회차마다 따로 저장되는 값이라 "상이"로 묶지 않고 회차별 값을 겹치지 않게 모아 보여준다.
+ */
+function sessionValuesLabel(operations: OperationSession[], getValue: (operation: OperationSession) => string | undefined): string {
+  const values = unique(operations.map((operation) => (getValue(operation) ?? "").trim()).filter(Boolean));
+  return values.length > 0 ? values.join(", ") : "-";
+}
+
 function requiredLabel(value: string): string {
   if (value === "불필요") return "N";
   if (value === "확인필요" || value === "유" || value === "무") return "Y";
@@ -742,6 +767,8 @@ function Metric({ caption, label, value }: { caption?: string; label: string; va
 }
 
 interface CourseGroup {
+  /** 실습코치 칸 표시값. 화면·정렬·엑셀이 같은 값을 쓰도록 그룹을 만들 때 한 번 정한다. */
+  coachText: string;
   companyName: string;
   courseId: string;
   courseName: string;
@@ -756,7 +783,11 @@ interface CourseGroup {
   startDate: string;
 }
 
-function groupOperationsByCourse(operations: OperationSession[], today: Date): CourseGroup[] {
+function groupOperationsByCourse(
+  operations: OperationSession[],
+  today: Date,
+  coachRequestByOperationId: Readonly<Record<string, YN>>
+): CourseGroup[] {
   const groups = new Map<string, OperationSession[]>();
 
   for (const operation of operations) {
@@ -767,7 +798,7 @@ function groupOperationsByCourse(operations: OperationSession[], today: Date): C
   }
 
   return [...groups.entries()]
-    .map(([key, groupOperations]) => buildCourseGroup(key, groupOperations, today))
+    .map(([key, groupOperations]) => buildCourseGroup(key, groupOperations, today, coachRequestByOperationId))
     // 최신 과정이 위에 오도록 시작일 내림차순 정렬(오래된 빈 과정이 1페이지를 가리지 않게).
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 }
@@ -776,13 +807,27 @@ function courseGroupKey(operation: OperationSession): string {
   return `${operation.companyName}__${operation.courseId}__${operation.courseName}`;
 }
 
-function buildCourseGroup(key: string, operations: OperationSession[], today: Date): CourseGroup {
+function buildCourseGroup(
+  key: string,
+  operations: OperationSession[],
+  today: Date,
+  coachRequestByOperationId: Readonly<Record<string, YN>>
+): CourseGroup {
   const first = operations[0];
   const startDates = operations.map((operation) => operation.startDate).filter(Boolean).sort();
   const endDates = operations.map((operation) => operation.endDate).filter(Boolean).sort();
   const representative = pickRepresentativeOperation(operations, today);
 
+  // 코치 이름이 하나도 없을 때만 폴백이 쓰인다 — 요청 N 과정은 "없음", 그 외(요청 Y·요청 모름)는 기존 "-".
+  const coachEmptyFallback = isCoachNotRequested(
+    operations.map((operation) => operation.operationId),
+    coachRequestByOperationId
+  )
+    ? COACH_NOT_REQUESTED_LABEL
+    : "-";
+
   return {
+    coachText: summarizeText(operations, (operation) => operation.coach, coachEmptyFallback),
     companyName: first.companyName,
     courseId: first.courseId,
     courseName: first.courseName,

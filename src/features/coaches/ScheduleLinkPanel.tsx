@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buildCoachLinkMailUrl, shortActorName, type CoachLinkMailLogEntry } from "@/lib/coaches/coachLinkMail";
+import { buildCoachLinkMailUrl, type CoachLinkMailLogEntry } from "@/lib/coaches/coachLinkMail";
 
 interface ScheduleRegistrationRow {
   id: string;
@@ -28,6 +28,9 @@ const FILTER_LABEL: Record<FilterKey, string> = {
   notAccessed: "미확인"
 };
 
+// 순차 발송 중 현재 코치의 작성창 상태. 허브는 '발송'까지는 알 수 없고 '작성창을 열었다'까지만 안다.
+type BatchStep = "opening" | "opened" | "noemail" | "error";
+
 export function ScheduleLinkPanel() {
   const [yearMonth, setYearMonth] = useState(() => currentYearMonth());
   const [rows, setRows] = useState<ScheduleRegistrationRow[]>([]);
@@ -37,23 +40,65 @@ export function ScheduleLinkPanel() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [mailLogs, setMailLogs] = useState<Map<string, CoachLinkMailLogEntry>>(new Map());
+  // 안내 메일을 한 번이라도 작성(작성창 열기)한 코치 집합. 버튼 라벨을 '메일 쓰기'↔'다시 쓰기'로 바꾸는 데만 쓴다.
+  // (시각·보낸사람은 '발송됨'으로 오해돼 화면에 안 보인다 — 허브는 발송 여부를 모른다. 감사 로그는 서버에 그대로 남는다.)
+  const [mailedIds, setMailedIds] = useState<Set<string>>(new Set());
   const [mailBusyId, setMailBusyId] = useState<string | null>(null);
   const [noEmailIds, setNoEmailIds] = useState<Set<string>>(new Set());
   const [mailError, setMailError] = useState<string | null>(null);
+
+  // 순차 반자동 일괄 발송 상태. 체크한 코치를 한 명씩 자동으로 넘기며 작성창을 띄운다.
+  const [batchActive, setBatchActive] = useState(false);
+  const [batchQueue, setBatchQueue] = useState<string[]>([]);
+  const [batchIndex, setBatchIndex] = useState(0);
+  const [batchStep, setBatchStep] = useState<BatchStep>("opening");
+  const [batchOpened, setBatchOpened] = useState(0);
+  const [batchSkipped, setBatchSkipped] = useState(0);
 
   const loadMailLogs = useCallback(async () => {
     const response = await fetch("/api/coaches/link-mail-log");
     const payload = (await response.json().catch(() => ({ ok: false }))) as { ok: boolean; logs?: CoachLinkMailLogEntry[] };
     if (response.ok && payload.ok && payload.logs) {
-      setMailLogs(new Map(payload.logs.map((log) => [log.coachId, log])));
+      setMailedIds(new Set(payload.logs.map((log) => log.coachId)));
     }
   }, []);
 
   useEffect(() => {
-    // 기록 칸은 표와 따로 한 번 읽는다(월이 바뀌어도 기록은 같다).
+    // 작성 기록(버튼 라벨용)은 표와 따로 한 번 읽는다(월이 바뀌어도 기록은 같다).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadMailLogs();
+  }, [loadMailLogs]);
+
+  // 한 코치의 이메일을 열람(감사 1건)하고 Gmail 작성창을 띄운다. 개별·일괄이 같은 경로를 쓴다.
+  // popup은 '클릭 순간' 미리 연 빈 탭(팝업 차단 회피). 이메일이 없거나 실패하면 그 빈 탭은 닫는다.
+  const revealAndOpen = useCallback(async (row: ScheduleRegistrationRow, popup: Window | null): Promise<BatchStep> => {
+    if (!row.coachInputUrl) {
+      popup?.close();
+      return "error";
+    }
+    const response = await fetch(`/api/coaches/${row.id}/link-mail`, { method: "POST" });
+    const payload = (await response.json().catch(() => ({ ok: false }))) as { ok: boolean; email?: string | null; error?: string };
+
+    if (!response.ok || !payload.ok) {
+      popup?.close();
+      setMailError(payload.error ?? "이메일을 불러오지 못했습니다.");
+      return "error";
+    }
+    void loadMailLogs();
+    if (!payload.email) {
+      popup?.close();
+      setNoEmailIds((prev) => new Set(prev).add(row.id));
+      return "noemail";
+    }
+    const url = buildCoachLinkMailUrl({
+      to: payload.email,
+      coachName: row.name,
+      link: row.coachInputUrl,
+      authuser: process.env.NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER
+    });
+    if (popup) popup.location.href = url;
+    else window.open(url, "_blank");
+    return "opened";
   }, [loadMailLogs]);
 
   async function writeLinkMail(row: ScheduleRegistrationRow) {
@@ -62,24 +107,8 @@ export function ScheduleLinkPanel() {
     const popup = window.open("", "_blank");
     setMailBusyId(row.id);
     setMailError(null);
-    const response = await fetch(`/api/coaches/${row.id}/link-mail`, { method: "POST" });
-    const payload = (await response.json().catch(() => ({ ok: false }))) as { ok: boolean; email?: string | null; error?: string };
+    await revealAndOpen(row, popup);
     setMailBusyId(null);
-
-    if (!response.ok || !payload.ok) {
-      popup?.close();
-      setMailError(payload.error ?? "이메일을 불러오지 못했습니다.");
-      return;
-    }
-    void loadMailLogs();
-    if (!payload.email) {
-      popup?.close();
-      setNoEmailIds((prev) => new Set(prev).add(row.id));
-      return;
-    }
-    const url = buildCoachLinkMailUrl({ to: payload.email, coachName: row.name, link: row.coachInputUrl, authuser: process.env.NEXT_PUBLIC_SKILLFLO_COACH_MAIL_AUTHUSER });
-    if (popup) popup.location.href = url;
-    else window.open(url, "_blank");
   }
 
   useEffect(() => {
@@ -135,6 +164,62 @@ export function ScheduleLinkPanel() {
     );
   }
 
+  const currentBatchRow = batchActive ? rows.find((row) => row.id === batchQueue[batchIndex]) ?? null : null;
+
+  // 큐의 index번째 코치를 열람·작성창 띄우기. 결과를 단계 상태로 남긴다(열림/이메일없음/실패).
+  const runBatchStep = useCallback(async (queue: string[], index: number, popup: Window | null) => {
+    const row = rows.find((item) => item.id === queue[index]);
+    if (!row) {
+      popup?.close();
+      return;
+    }
+    setBatchStep("opening");
+    const result = await revealAndOpen(row, popup);
+    setBatchStep(result);
+    if (result === "opened") setBatchOpened((n) => n + 1);
+    else if (result === "noemail") setBatchSkipped((n) => n + 1);
+  }, [rows, revealAndOpen]);
+
+  function startBatch() {
+    // 보낼 수 있는(개인 링크 있는) 선택 코치만, 화면에 보이는 순서로 큐를 만든다.
+    const queue = filteredRows.filter((row) => selected.has(row.id) && row.coachInputUrl).map((row) => row.id);
+    if (queue.length === 0) {
+      setMailError("선택한 코치 중 보낼 수 있는 링크가 없습니다.");
+      return;
+    }
+    const popup = window.open("", "_blank"); // 시작 클릭(제스처) 안에서 첫 코치 작성창을 연다.
+    setMailError(null);
+    setBatchQueue(queue);
+    setBatchIndex(0);
+    setBatchOpened(0);
+    setBatchSkipped(0);
+    setBatchActive(true);
+    void runBatchStep(queue, 0, popup);
+  }
+
+  function nextCoach() {
+    const nextIndex = batchIndex + 1;
+    if (nextIndex >= batchQueue.length) {
+      setBatchIndex(nextIndex); // 큐를 다 돌면 완료 화면으로.
+      return;
+    }
+    const popup = window.open("", "_blank"); // '다음' 클릭(제스처) 안에서 다음 작성창을 연다.
+    setBatchIndex(nextIndex);
+    void runBatchStep(batchQueue, nextIndex, popup);
+  }
+
+  function reopenCurrent() {
+    const row = rows.find((item) => item.id === batchQueue[batchIndex]);
+    if (!row) return;
+    const popup = window.open("", "_blank");
+    setBatchStep("opening");
+    void revealAndOpen(row, popup).then((result) => setBatchStep(result)); // 재열기는 집계(열림/건너뜀)에 다시 세지 않는다.
+  }
+
+  function stopBatch() {
+    setBatchActive(false);
+  }
+
   return (
     <div className="coach-admin-schedule-link">
       <div className="coach-admin-schedule-month">
@@ -169,6 +254,15 @@ export function ScheduleLinkPanel() {
               />
             </label>
           </div>
+
+          {selected.size > 0 ? (
+            <div className="coach-batch-bar">
+              <span><b>{selected.size}</b>명 선택됨</span>
+              <button className="coach-batch-start" onClick={startBatch} type="button">
+                선택 {selected.size}명 순차 발송 ▶
+              </button>
+            </div>
+          ) : null}
 
           {mailError ? <div className="coach-origin-empty-panel">{mailError}</div> : null}
 
@@ -216,14 +310,10 @@ export function ScheduleLinkPanel() {
                       {row.coachInputUrl ? (
                         <div className="coach-link-mail-cell">
                           <button disabled={mailBusyId !== null} onClick={() => writeLinkMail(row)} type="button">
-                            {mailBusyId === row.id ? "여는 중" : mailLogs.has(row.id) ? "다시 쓰기" : "메일 쓰기"}
+                            {mailBusyId === row.id ? "여는 중" : mailedIds.has(row.id) ? "다시 쓰기" : "메일 쓰기"}
                           </button>
                           {noEmailIds.has(row.id) ? (
                             <span className="coach-link-mail-warning">등록된 이메일 없음</span>
-                          ) : mailLogs.has(row.id) ? (
-                            <span className="coach-origin-empty-text">
-                              {formatMailLogTime(mailLogs.get(row.id)!.at)} · {shortActorName(mailLogs.get(row.id)!.byEmail)}
-                            </span>
                           ) : null}
                         </div>
                       ) : (
@@ -237,14 +327,52 @@ export function ScheduleLinkPanel() {
           )}
         </>
       )}
+
+      {batchActive ? (
+        <div className="coach-batch-overlay" role="dialog" aria-modal="true" aria-label="코치 순차 발송">
+          <div className="coach-batch-box">
+            {batchIndex < batchQueue.length ? (
+              <>
+                <div className="coach-batch-prog">일정 요청 발송 {batchIndex + 1} / {batchQueue.length}</div>
+                <div className="coach-batch-track">
+                  <div className="coach-batch-fill" style={{ width: `${(batchIndex / batchQueue.length) * 100}%` }} />
+                </div>
+                <div className="coach-batch-name">{currentBatchRow?.name ?? ""} 코치</div>
+                <div className="coach-batch-sub">
+                  {batchStep === "opening" ? "작성창 여는 중…" : null}
+                  {batchStep === "opened" ? "작성창이 열렸습니다 · 이메일 열람·감사 기록됨" : null}
+                  {batchStep === "noemail" ? <span className="warn">등록된 이메일 없음 · 건너뜁니다</span> : null}
+                  {batchStep === "error" ? <span className="warn">이메일을 불러오지 못했습니다 · 다시 열기 또는 다음</span> : null}
+                </div>
+                <div className="coach-batch-acts">
+                  <button onClick={reopenCurrent} type="button">작성창 다시 열기</button>
+                  <button className="primary" onClick={nextCoach} type="button">
+                    {batchIndex + 1 >= batchQueue.length ? "완료 ▶" : "다음 코치 ▶"}
+                  </button>
+                  <button className="stop" onClick={stopBatch} type="button">중단</button>
+                </div>
+                <p className="coach-batch-hint">
+                  Gmail 작성창에서 내용을 확인하고 <b>보내기</b>를 누른 뒤 “다음 코치”를 누르세요. 허브는 발송 여부를 알 수 없어, 실제로 보냈는지는 각자 Gmail에서 확인해 주세요.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="coach-batch-done-ico" aria-hidden="true">✅</div>
+                <div className="coach-batch-name">발송 진행 완료</div>
+                <div className="coach-batch-sub">작성창 {batchOpened}건 열림 · 건너뜀 {batchSkipped}건</div>
+                <div className="coach-batch-acts">
+                  <button className="primary" onClick={stopBatch} type="button">현황으로 돌아가기</button>
+                </div>
+                <p className="coach-batch-hint">
+                  코치가 링크로 들어와 일정을 입력하면 등록 상태가 미확인 → 접속만 → 입력완료로 바뀝니다. 다음엔 ‘미확인’만 체크해 다시 보내면 돼요.
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
-}
-
-function formatMailLogTime(iso: string): string {
-  const date = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function currentYearMonth(): string {

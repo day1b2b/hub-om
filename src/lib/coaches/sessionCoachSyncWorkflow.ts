@@ -9,6 +9,8 @@ import { planSessionCoachSync, planSessionCoachesByIds, type ExistingSessionEnga
 export interface SyncSessionInput {
   /** OperationSession.id (uuid) — CoachEngagement.operationSessionId에 넣는다. */
   operationSessionId: string;
+  /** 라우트 URL이 쓰는 업무키(OperationSession.operationId, 예: manual-…). 회차 화면으로 이어주는 데만 쓴다. */
+  operationId?: string | null;
   courseName: string;
   coachText: string | null;
   startDate: Date;

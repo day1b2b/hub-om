@@ -1,6 +1,7 @@
 import type { InstructorNotionSyncRepository } from "../data/instructorNotionSyncRepository";
 import { emptySyncResult, type SyncResult } from "../coaches/syncTypes";
 import { mapPageToInstructor, type JsonObject } from "./notionInstructorMap";
+import { instructorNotionChanged } from "./instructorNotionChange";
 
 export async function runNotionInstructorSync(pages: JsonObject[], repository: InstructorNotionSyncRepository, dryRun: boolean): Promise<SyncResult> {
   const result = emptySyncResult(dryRun);
@@ -19,6 +20,8 @@ export async function runNotionInstructorSync(pages: JsonObject[], repository: I
       if (dryRun) {
         const { target, by } = await repository.findMatch(record);
         const { name, notionNo } = record;
+        // 미리보기도 실제 적용과 같은 판정을 한다 — 바뀐 칸이 없으면 '수정'으로 세지 않는다.
+        if (target && !instructorNotionChanged(target, record)) { result.unchanged++; continue; }
         result.changes?.push({
           coachName: name,
           action: target ? "update_notion" : "create_notion",
@@ -28,7 +31,9 @@ export async function runNotionInstructorSync(pages: JsonObject[], repository: I
         if (target) result.updated++; else result.created++;
       } else {
         const outcome = await repository.applyRecord(record);
-        if (outcome === "created") result.created++; else result.updated++;
+        if (outcome === "created") result.created++;
+        else if (outcome === "unchanged") result.unchanged++;
+        else result.updated++;
       }
     } catch {
       result.errors++;

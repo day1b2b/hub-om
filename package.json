@@ -52,7 +52,7 @@
     "react-dom": "19.3.1",
     "sanitize-html": "^2.18.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
-    "mongodb": "7.7.0"
+    "mongodb": "7.8.0"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",

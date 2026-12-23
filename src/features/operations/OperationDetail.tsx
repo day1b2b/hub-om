@@ -39,7 +39,9 @@ import type {
   OperationDiscussionItem
 } from "@/lib/data/operationCollaboration";
 import { isSameCourse } from "@/lib/data/operationCalculations";
+import { COACH_NOT_REQUESTED_LABEL } from "@/lib/data/omRequest/coachRequestStatus";
 import { COURSE_CATEGORY_GROUPS } from "@/lib/data/omRequest/omCourseCategoryOptions";
+import type { OnsiteOmPartOptions } from "@/lib/data/onsiteOmPartOptions";
 import type { PersonOptions } from "@/lib/data/personOptions";
 import { displayRoleAssigneeText } from "@/lib/data/roleAssignees";
 import { isNavigableHref } from "@/lib/links";
@@ -60,13 +62,15 @@ interface OperationDetailProps {
   coachOptions?: string[];
   /** 유일 이름(동명이인 제외) → 위키 coachId. 코치 셀 저장 시 투입(engagement) 반영에 쓴다. */
   coachNameToId?: Readonly<Record<string, string>>;
+  /** 업무 요청에서 실습코치 요청이 N인 과정. 코치 칸이 비면 "미정" 대신 "없음"으로 보인다. */
+  coachNotRequested?: boolean;
   collaboration: OperationCollaboration;
   extraTools?: string[];
   instructorOptions?: string[];
   /** 유일 이름(동명이인 제외) → InstructorNote.id. 강사 셀 저장 시 투입(engagement) 반영에 쓴다. */
   instructorNameToId?: Readonly<Record<string, string>>;
-  /** 과정 카테고리 기준 후보 강사. 서버에서 계산해 넘긴다. */
-  onsiteOmOptions?: string[];
+  /** 현장운영 OM 선택용 파트별 OM 명단(퇴사자 제외)과 처음 보여줄 내 파트. 못 읽으면 groups가 비어 전체 OM 명단으로 대신한다. */
+  onsiteOmPartOptions?: OnsiteOmPartOptions;
   operation: OperationSession;
   personOptions?: PersonOptions;
   relatedOperations?: OperationSession[];
@@ -81,11 +85,12 @@ interface OperationDetailProps {
 export function OperationDetail({
   coachOptions = [],
   coachNameToId = {},
+  coachNotRequested = false,
   collaboration,
   extraTools = [],
   instructorOptions = [],
   instructorNameToId = {},
-  onsiteOmOptions,
+  onsiteOmPartOptions = { groups: [], myPart: null },
   operation,
   personOptions = { ld: [], om: [] },
   relatedOperations = [operation],
@@ -380,7 +385,8 @@ export function OperationDetail({
                         onsiteOm={courseOperation.onsiteOm}
                         onsiteRequired={courseOperation.onsiteRequired}
                         operationId={courseOperation.operationId}
-                        options={onsiteOmOptions ?? personOptions.om}
+                        options={personOptions.om}
+                        partOptions={onsiteOmPartOptions}
                       />
                       <EditableSessionRegionCell operationId={courseOperation.operationId} region={courseOperation.region} />
                       <EditableSessionScheduleCell
@@ -401,6 +407,7 @@ export function OperationDetail({
                         value={courseOperation.instructors}
                       />
                       <EditableSessionNamesCell
+                        emptyLabel={coachNotRequested ? COACH_NOT_REQUESTED_LABEL : "미정"}
                         field="coach"
                         label="실습코치"
                         nameToId={coachNameToId}

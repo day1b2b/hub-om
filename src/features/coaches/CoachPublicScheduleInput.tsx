@@ -71,8 +71,11 @@ export function CoachPublicScheduleInput() {
   const [slotKeys, setSlotKeys] = useState<Set<string>>(new Set());
   // 코치가 '불가능'으로 막은 날짜들(하루 통째). 가능 슬롯과 상호배타 — 한 날은 가능 또는 불가능 중 하나.
   const [unavailableDates, setUnavailableDates] = useState<Set<string>>(new Set());
-  // 개인정보 수집·이용 동의(필수). 체크해야 저장할 수 있다. 매 접속마다 명시 동의로 받는다.
+  // 개인정보 수집·이용 동의(필수). 동의해야 일정 화면이 열린다. 매 접속마다 명시 동의로 받는다.
   const [consented, setConsented] = useState(false);
+  // 동의 게이트의 체크박스 상태(로컬). 체크 후 '동의하고 시작' 버튼을 눌러야 consented로 확정된다.
+  // (체크 즉시 consented로 넘기면 게이트가 바로 사라져 '동의했다'는 확정 동작이 사라지므로 2단계로 둔다.)
+  const [gateChecked, setGateChecked] = useState(false);
   const [confirmed, setConfirmed] = useState<EngagementScheduleEntry[]>([]);
   // 매니저가 확정 이전에 잡아둔 예약(날짜+예약 매니저). 코치는 '예약됨'으로 보기만 하고 그 날엔 가용을 못 고친다.
   const [reservations, setReservations] = useState<{ date: string; reservedByName: string; reservedByEmail: string }[]>([]);
@@ -582,6 +585,32 @@ export function CoachPublicScheduleInput() {
     return <main className="coach-public-shell"><p>{error}</p></main>;
   }
 
+  // 링크를 열면 먼저 동의 화면을 띄운다. 동의하기 전에는 일정 화면(가능·불가능 입력, 확정 열람)을 열지 않는다.
+  // 매 접속 명시 동의(consented는 마운트마다 false) — 서버에 동의 기록을 남기지 않는 프론트 단계.
+  if (!consented) {
+    return (
+      <main className="coach-public-shell">
+        <section className="coach-public-gate">
+          <div className="coach-public-gate-card">
+            <p className="coach-public-kicker">코치 일정 등록</p>
+            <h1>{coach?.name} 코치님, 안녕하세요 :)</h1>
+            <p className="coach-public-gate-lead">일정을 등록하시기 전에, 개인정보 수집·이용 동의가 필요해요.</p>
+            <div className="coach-public-gate-notice">
+              <p>입력하신 가능·불가능 일정과 투입 이력·평가는 교육 배정 목적으로만 활용되며, 수집일로부터 1년간 보관 후 지체 없이 파기됩니다(단, 교육 진행 시 최종 종료일로부터 1년 연장). 일정은 코치님과 운영 담당자만, 투입 이력·평가는 운영 담당자만 열람할 수 있습니다. 동의를 거부하실 수 있으나, 미동의 시 코칭 배정이 제한될 수 있습니다.</p>
+            </div>
+            <label className="coach-public-gate-check">
+              <input checked={gateChecked} onChange={(event) => setGateChecked(event.target.checked)} type="checkbox" />
+              <span>(필수) 위 개인정보 수집·이용 내용을 확인했으며 이에 동의합니다.</span>
+            </label>
+            <button className="coach-public-gate-start" disabled={!gateChecked} onClick={() => setConsented(true)} type="button">
+              동의하고 일정 등록 시작하기
+            </button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="coach-public-shell">
       <section className="coach-public-page">
@@ -626,13 +655,7 @@ export function CoachPublicScheduleInput() {
           날짜는 눌러서, 또는 쓸어서 여러 날을 한 번에 고를 수 있어요.
         </p>
 
-        <div className="coach-public-privacy">
-          <p>입력하신 가능·불가능 일정과 투입 이력·평가는 교육 배정 목적으로만 활용되며, 수집일로부터 1년간 보관 후 지체 없이 파기됩니다(단, 교육 진행 시 최종 종료일로부터 1년 연장). 일정은 코치님과 운영 담당자만, 투입 이력·평가는 운영 담당자만 열람할 수 있습니다. 동의를 거부하실 수 있으나, 미동의 시 코칭 배정이 제한될 수 있습니다.</p>
-          <label className="coach-public-consent">
-            <input checked={consented} onChange={(event) => setConsented(event.target.checked)} type="checkbox" />
-            <span>(필수) 위 개인정보 수집·이용에 동의합니다.</span>
-          </label>
-        </div>
+        <p className="coach-public-consent-note">개인정보 수집·이용에 동의하셨습니다 · 교육 배정 목적, 수집일로부터 1년 보관 후 파기</p>
 
         <section className="coach-public-layout">
           <section className="coach-public-calendar-card">
