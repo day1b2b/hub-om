@@ -15339,6 +15339,142 @@ button.coach-doc-reserve-chip:disabled {
   font-weight: 800;
 }
 
+/* 순차 반자동 일괄 발송 — 선택 바 + 진행 오버레이 */
+.coach-batch-bar {
+  align-items: center;
+  background: #eef6ef;
+  border: 1px solid #cfe6d3;
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+
+.coach-batch-bar span {
+  color: #3a4a3d;
+  font-size: 13px;
+}
+
+.coach-batch-bar b {
+  color: #056135;
+  font-weight: 900;
+}
+
+.coach-batch-start {
+  background: #056135;
+  border: 1px solid #056135;
+  border-radius: 9px;
+  color: #ffffff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 9px 16px;
+}
+
+.coach-batch-overlay {
+  align-items: center;
+  background: rgba(20, 28, 22, 0.42);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 24px;
+  position: fixed;
+  z-index: 1000;
+}
+
+.coach-batch-box {
+  background: #ffffff;
+  border-radius: 16px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+  max-width: 420px;
+  padding: 28px 26px;
+  text-align: center;
+  width: 100%;
+}
+
+.coach-batch-prog {
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.coach-batch-track {
+  background: #eef0f3;
+  border-radius: 999px;
+  height: 8px;
+  margin: 12px 0 14px;
+  overflow: hidden;
+}
+
+.coach-batch-fill {
+  background: #056135;
+  height: 100%;
+  transition: width 0.25s;
+}
+
+.coach-batch-name {
+  color: #1f2430;
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.coach-batch-sub {
+  color: #6b7280;
+  font-size: 13px;
+  min-height: 20px;
+}
+
+.coach-batch-sub .warn {
+  color: #c23b3b;
+  font-weight: 700;
+}
+
+.coach-batch-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.coach-batch-acts button {
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 9px;
+  color: #374151;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  padding: 10px 18px;
+}
+
+.coach-batch-acts button.primary {
+  background: #056135;
+  border-color: #056135;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.coach-batch-acts button.stop {
+  border-color: #f0c0c0;
+  color: #c23b3b;
+}
+
+.coach-batch-done-ico {
+  font-size: 40px;
+}
+
+.coach-batch-hint {
+  color: #9099a8;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 18px auto 0;
+  max-width: 360px;
+}
+
 /* 코치 상세 - 메모 */
 .coach-notes-panel {
   display: grid;
