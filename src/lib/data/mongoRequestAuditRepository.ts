@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { MongoServerError } from "mongodb";
 import type { ActivityContext } from "../activity/context";
 import type { CoachPrivateAccessLogRepository, RequestActivityRepository } from "./dataRepositoryContext";
-import { encodeMongoRuntimeDocument } from "./mongoRuntimeCodec";
+import { decodeMongoRuntimeDocument, encodeMongoRuntimeDocument } from "./mongoRuntimeCodec";
 import { assertMongo, completeMongoRow, MongoOperationError, MongoOperationStore, type MongoOperationOptions } from "./mongoOperationStore";
 import { assertMongoReadStoreReady, prepareMongoReadStore } from "./mongoReadStore";
 import { assertMongoCoachSchedulingGuardReady, lockMongoCoachScheduling, prepareMongoCoachSchedulingGuard } from "./mongoCoachSchedulingGuard";
@@ -71,6 +71,27 @@ export class MongoRequestAuditRepository implements RequestActivityRepository, C
       if (error instanceof MongoOperationError || (error instanceof MongoServerError && error.code === 11000)) throw error;
       throw new MongoOperationError("PRIVATE_ACCESS_AUDIT_FAILED");
     } finally { await session.endSession(); }
+  }
+
+  /** Read-only. accessedByEmail is decoded (encrypted at rest); context/accessedAt are stored plain. */
+  async listRecentByContext(
+    context: string,
+    limit: number
+  ): Promise<Array<{ coachId: string; accessedAt: Date; accessedByEmail: string | null }>> {
+    const docs = await this.store
+      .collection("CoachPrivateAccessLog")
+      .find({ context }, { maxTimeMS: 15_000, collation: { locale: "simple" } })
+      .sort({ accessedAt: -1 })
+      .limit(limit)
+      .toArray();
+    return docs.map((doc) => {
+      const row = decodeMongoRuntimeDocument("CoachPrivateAccessLog", doc) as unknown as {
+        coachId: string;
+        accessedAt: Date;
+        accessedByEmail: string | null;
+      };
+      return { coachId: row.coachId, accessedAt: row.accessedAt, accessedByEmail: row.accessedByEmail };
+    });
   }
 
   /** Same 30/365-day retention and <=1000 rows per model as the current PG implementation. */

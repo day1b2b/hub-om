@@ -1,10 +1,12 @@
 // 코치 일정 입력 링크 안내 메일 "메일 쓰기" 버튼. 그 코치 이메일 1건을 열람해 돌려주고, 열람 감사 로그에
 // context "link_mail"로 남긴다(= 안내 메일 작성 기록). 메일 발송은 하지 않는다(누른 사람이 Gmail에서 보냄).
-// 권한·감사 방식은 /api/pii/reveal과 같다(워크스페이스 로그인 전원 + 전수 감사). 데이터 repo 전환이 없어 composition은 걸지 않는다.
+// 권한·감사 방식은 /api/pii/reveal과 같다(워크스페이스 로그인 전원 + 전수 감사). 코치 PII라 runCoachAccessRequest로
+// 감싸, 라이브(코치 접근 백엔드)에서 열람·감사가 Mongo를 읽고/쓴다(대량 export와 동일 경로).
 import { withActivity } from "@/lib/activity/request";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { isAllowedWorkspaceEmail } from "@/lib/auth/workspaceAccess";
+import { runCoachAccessRequest } from "@/lib/data/coachAccessComposition";
 import { revealCoachEmailForLinkMail } from "@/lib/data/piiReveal";
 
 export const dynamic = "force-dynamic";
@@ -32,4 +34,4 @@ async function activityPOST(_request: Request, { params }: RouteContext) {
   }
 }
 
-export const POST = withActivity("/api/coaches/[id]/link-mail", "POST", activityPOST);
+export const POST = withActivity("/api/coaches/[id]/link-mail", "POST", activityPOST, runCoachAccessRequest);
