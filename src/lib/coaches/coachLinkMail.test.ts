@@ -6,7 +6,7 @@ test("mail body greets the coach by name and carries the personal link on its ow
   const body = buildCoachLinkMailBody("강은서", "https://hub-om.skillflo.app/coach?token=abc");
   const lines = body.split("\n");
   assert.equal(lines[0], "안녕하세요, 강은서 코치님.");
-  assert.ok(lines.includes("https://hub-om.skillflo.app/coach?token=abc"));
+  assert.ok(lines.includes("👉 https://hub-om.skillflo.app/coach?token=abc"));
   assert.equal(lines.at(-1), "감사합니다 :)");
 });
 
