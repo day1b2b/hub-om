@@ -71,6 +71,10 @@ export interface RequestActivityRepository {
 }
 export interface CoachPrivateAccessLogRepository {
   recordAccess(coachId: string, accessedByEmail: string, context: string): Promise<void>;
+  listRecentByContext(
+    context: string,
+    limit: number
+  ): Promise<Array<{ coachId: string; accessedAt: Date; accessedByEmail: string | null }>>;
 }
 export interface DataRepositories {
   hubBotResponder: HubBotResponder;
