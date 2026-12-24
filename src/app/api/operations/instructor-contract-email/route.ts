@@ -9,6 +9,7 @@ import { NextResponse } from "next/server";
 import { requireWorkspaceSession } from "@/lib/auth/requireWorkspaceSession";
 import { listInstructorNotes, resolveNotionLinkTargets } from "@/lib/data/instructorWikiStore";
 import { runInstructorWikiRequest } from "@/lib/data/instructorWikiComposition";
+import { runInstructorAccessRequest } from "@/lib/data/instructorAccessComposition";
 import { revealInstructorEmailForContractRequest } from "@/lib/data/piiReveal";
 import {
   findLastContractFee,
@@ -50,7 +51,10 @@ async function activityPOST(request: Request) {
       lastContract: findLastContractFee(records, instructorName),
       notionBase: notionBaseFee(noteId ? notes.find((note) => note.id === noteId) : undefined)
     };
-    const email = noteId && !skipEmail ? await revealInstructorEmailForContractRequest(noteId, accessedBy) : null;
+    // 이메일 열람만 강사 접근 스코프(라이브 Mongo)로 감싼다. 위 노트/시트 읽기는 각자 경로를 쓰므로 함께 감싸지 않는다.
+    const email = noteId && !skipEmail
+      ? await runInstructorAccessRequest(() => revealInstructorEmailForContractRequest(noteId, accessedBy))
+      : null;
     return NextResponse.json(email ? { ok: true, email, feeHint } : { ok: true, feeHint });
   } catch {
     return NextResponse.json({ ok: false, error: "이메일을 불러오지 못했습니다." }, { status: 500 });

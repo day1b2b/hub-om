@@ -27,11 +27,11 @@ test("deployment manifest matches every production composition selector and .env
 });
 
 test("deployment preflight accepts only one exact declared state", () => {
-  assert.deepEqual(checkMongoDeploymentEnvironment("postgres", {}), { readyFor: "postgres", selectorCount: 36 });
-  assert.deepEqual(checkMongoDeploymentEnvironment("postgres-legacy-pii", { PII_ALLOW_PLAINTEXT_READS: "true" }), { readyFor: "postgres-legacy-pii", selectorCount: 36 });
+  assert.deepEqual(checkMongoDeploymentEnvironment("postgres", {}), { readyFor: "postgres", selectorCount: 37 });
+  assert.deepEqual(checkMongoDeploymentEnvironment("postgres-legacy-pii", { PII_ALLOW_PLAINTEXT_READS: "true" }), { readyFor: "postgres-legacy-pii", selectorCount: 37 });
   assert.throws(() => checkMongoDeploymentEnvironment("postgres-legacy-pii", { PII_ALLOW_PLAINTEXT_READS: "false" }), /MONGODB_DEPLOYMENT_CONFIGURATION_INVALID/);
   const mongo = mongoEnvironment();
-  assert.deepEqual(checkMongoDeploymentEnvironment("mongodb-shadow", mongo), { readyFor: "mongodb-shadow", selectorCount: 36 });
+  assert.deepEqual(checkMongoDeploymentEnvironment("mongodb-shadow", mongo), { readyFor: "mongodb-shadow", selectorCount: 37 });
   for (const patch of [{ ACTIVITY_READ_BACKEND: "postgres" }, { ACTIVITY_READ_BACKEND: "mongo" }, { RUN_DB_MIGRATIONS: "true" },
     { PII_INDEX_KEY: key }, { PII_ACTIVE_KEY_ID: " fixture " }, { PII_ALLOW_PLAINTEXT_READS: "true" }, { MONGODB_URI: "mongodb://127.0.0.1:not-a-port" },
     { MONGODB_URI: "mongodb+srv://example.invalid:27017" }]) {
@@ -53,7 +53,7 @@ test("actual deployment check prints only bounded status and fails closed", () =
     env: { PATH: process.env.PATH, NODE_ENV: "test", NODE_NO_WARNINGS: "1", PRIVATE_CANARY: "must-not-print" } });
   const postgres = run("--expect=postgres");
   assert.equal(postgres.status, 0); assert.equal(postgres.stderr, "");
-  assert.deepEqual(JSON.parse(postgres.stdout), { readyFor: "postgres", selectorCount: 36 });
+  assert.deepEqual(JSON.parse(postgres.stdout), { readyFor: "postgres", selectorCount: 37 });
   const shadow = run("--expect=mongodb-shadow");
   assert.equal(shadow.status, 1); assert.equal(shadow.stdout, "");
   assert.deepEqual(JSON.parse(shadow.stderr), { readyFor: false, code: "MONGODB_DEPLOYMENT_CONFIGURATION_INVALID" });

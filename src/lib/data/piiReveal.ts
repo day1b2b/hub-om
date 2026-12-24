@@ -40,7 +40,12 @@ async function recordReveal(entity: PiiEntity, id: string, field: string, access
     await prisma.coachPrivateAccessLog.create({ data: { accessedByEmail, coachId: id, context: field } });
     return;
   }
-  // 강사는 전용 감사 테이블(instructor_private_access_logs)에 기록(현재 postgres — mongo override 미연동).
+  // 강사는 전용 감사 테이블(instructor_private_access_logs)에 기록. 라이브 Mongo override 우선, 없으면 postgres.
+  const override = getDataRepositoryOverride("instructorPrivateAccessLog");
+  if (override) {
+    await override.recordAccess(id, accessedByEmail, field);
+    return;
+  }
   const prisma = getPrismaClient();
   await prisma.instructorPrivateAccessLog.create({ data: { accessedByEmail, context: field, instructorNoteId: id } });
 }
