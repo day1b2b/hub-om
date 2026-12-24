@@ -188,7 +188,7 @@ export class PrismaCoachRepository implements CoachRepository {
         rehire: true,
         feedback: true,
         sourceEngagementId: true,
-        operationSession: { select: { educationFormat: true, timeText: true, deletedAt: true } }
+        operationSession: { select: { educationFormat: true, timeText: true, deletedAt: true, operationId: true } }
       },
       orderBy: [{ startDate: "desc" }, { id: "asc" }]
     });

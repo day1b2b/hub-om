@@ -99,7 +99,7 @@ test("투입 이력의 연결 회차 교육형태는 PG·Mongo가 같고, 지워
   const base={coachId:"c1",status:"COMPLETED",source:"SHEET",startDate:new Date("2099-11-01"),endDate:new Date("2099-11-01"),startTime:"09:00",endTime:"13:00",rating:null,rehire:null,feedback:null};
   const engagementRows=[{...base,id:"e1",courseName:"linked",operationSessionId:"s1"},{...base,id:"e2",courseName:"deleted",operationSessionId:"s2"},
     {...base,id:"e3",courseName:"missing",operationSessionId:"s3"},{...base,id:"e4",courseName:"unlinked",operationSessionId:null}];
-  const sessionRows=[{id:"s1",educationFormat:"PBL",timeText:"09:00~18:00",deletedAt:null},{id:"s2",educationFormat:"HACKATHON",timeText:null,deletedAt:new Date("2099-01-01")}];
+  const sessionRows=[{id:"s1",educationFormat:"PBL",timeText:"09:00~18:00",deletedAt:null,operationId:"manual-op-1"},{id:"s2",educationFormat:"HACKATHON",timeText:null,deletedAt:new Date("2099-01-01"),operationId:"manual-op-2"}];
   const scanned:string[]=[];
   const patch=mock.method(MongoOperationStore.prototype,"scan",async(model:string,filter:MongoRow={})=>{scanned.push(model);return (model==="CoachEngagement"?engagementRows:model==="OperationSession"?sessionRows:[]).filter(row=>matches(row,filter));});
   const pgPatch=mock.method(fakePrisma.coachEngagement,"findMany",async()=>engagementRows.map(row=>({...row,operationSession:sessionRows.find(s=>s.id===row.operationSessionId)??null})));
@@ -108,7 +108,7 @@ test("투입 이력의 연결 회차 교육형태는 PG·Mongo가 같고, 지워
     const rows=await mongo.listEngagements("c1");
     assert.deepEqual(rows,await pg.listEngagements("c1"));
     assert.deepEqual(Object.fromEntries(rows.map(row=>[row.courseName,row.linkedSession])),
-      {linked:{educationFormat:"PBL",timeText:"09:00~18:00"},deleted:null,missing:null,unlinked:null});
+      {linked:{educationFormat:"PBL",timeText:"09:00~18:00",operationId:"manual-op-1"},deleted:null,missing:null,unlinked:null});
     assert.deepEqual(scanned,["CoachEngagement","OperationSession"]);
   } finally {patch.mock.restore();pgPatch.mock.restore();}
 });

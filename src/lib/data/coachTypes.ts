@@ -76,6 +76,8 @@ export interface CoachEngagementView {
 export interface CoachLinkedSessionFacts {
   educationFormat: EducationFormat;
   timeText: string | null;
+  /** 연결된 운영현황 회차의 운영 ID(과정 상세 /operations/[operationId] 링크 키). 회차 연결 없으면 null. */
+  operationId: string | null;
 }
 
 export interface CoachScheduleView {
