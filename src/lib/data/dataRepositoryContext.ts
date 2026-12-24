@@ -44,6 +44,7 @@ import type { CoachAdminRepository } from "./coachAdminRepository";
 import type { TeamUserRepository } from "./teamUsers/teamUserRepositoryContract";
 import type { InstructorNoteRepository } from "./instructorNoteRepository";
 import type { CoachPrivateRepository } from "./coachPrivateRepository";
+import type { InstructorPrivateRepository } from "./instructorPrivateRepository";
 import type { ActivityContext } from "../activity/context";
 import type { ImportPromotionRepository, SourceOnlyPromotionRepository } from "./importPromotionContract";
 import type { ImportPromotionCalendar } from "./importPromotionEffects";
@@ -75,6 +76,9 @@ export interface CoachPrivateAccessLogRepository {
     context: string,
     limit: number
   ): Promise<Array<{ coachId: string; accessedAt: Date; accessedByEmail: string | null }>>;
+}
+export interface InstructorPrivateAccessLogRepository {
+  recordAccess(instructorNoteId: string, accessedByEmail: string, context: string): Promise<void>;
 }
 export interface DataRepositories {
   hubBotResponder: HubBotResponder;
@@ -144,6 +148,8 @@ export interface DataRepositories {
   instructorNote: InstructorNoteRepository;
   coachPrivate: CoachPrivateRepository;
   coachPrivateAccessLog: CoachPrivateAccessLogRepository;
+  instructorPrivate: InstructorPrivateRepository;
+  instructorPrivateAccessLog: InstructorPrivateAccessLogRepository;
   coachOperationMatch: CoachOperationMatchRepository;
   sessionCoachSync: SessionCoachSyncRepository;
   sessionInstructorSync: SessionInstructorSyncRepository;
