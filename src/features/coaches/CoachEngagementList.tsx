@@ -93,9 +93,9 @@ export function CoachEngagementList({
                         <td>{index + 1}</td>
                         <td>
                           {operationId ? (
-                            <Link className="course-link" href={`/operations/${operationId}`}>
-                              <strong>{engagement.courseName || "과정명 미상"}</strong>
-                            </Link>
+                            <a className="course-link" href={`/operations/${operationId}`} rel="noreferrer" target="_blank">
+                              <strong>{engagement.courseName || "과정명 미상"}</strong> ↗
+                            </a>
                           ) : (
                             <span>
                               <strong>{engagement.courseName || "과정명 미상"}</strong>{" "}
