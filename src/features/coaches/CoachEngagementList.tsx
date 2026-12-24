@@ -87,12 +87,13 @@ export function CoachEngagementList({
                 {engagements.length > 0 ? (
                   engagements.map((engagement, index) => {
                     const feedback = feedbackByEngagement[engagement.id];
+                    const operationId = engagement.linkedSession?.operationId ?? null;
                     return (
                       <tr key={engagement.id}>
                         <td>{index + 1}</td>
                         <td>
-                          {engagement.operationSessionId ? (
-                            <Link className="course-link" href={`/operations/${engagement.operationSessionId}`}>
+                          {operationId ? (
+                            <Link className="course-link" href={`/operations/${operationId}`}>
                               <strong>{engagement.courseName || "과정명 미상"}</strong>
                             </Link>
                           ) : (

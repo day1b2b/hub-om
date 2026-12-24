@@ -394,7 +394,13 @@ function EngagementPane({ coachId, engagements }: { coachId: string; engagements
                   {engagement.endDate ? `~${formatDateLabel(engagement.endDate)}` : ""}
                 </time>
                 <span className="coach-origin-engagement-course">
-                  <strong>{cleanCourseName(engagement.courseName)}</strong>
+                  {engagement.linkedSession?.operationId ? (
+                    <Link className="course-link" href={`/operations/${engagement.linkedSession.operationId}`}>
+                      <strong>{cleanCourseName(engagement.courseName)}</strong>
+                    </Link>
+                  ) : (
+                    <strong>{cleanCourseName(engagement.courseName)}</strong>
+                  )}
                   <CoachEngagementEduTypeLabel engagement={engagement} />
                   {engagement.feedback ? <small className="coach-origin-engagement-summary">{engagement.feedback}</small> : null}
                 </span>

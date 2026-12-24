@@ -26,7 +26,7 @@ export class PrismaInstructorEngagementRepository implements InstructorEngagemen
         startTime: true,
         endTime: true,
         sourceEngagementId: true,
-        operationSession: { select: { educationFormat: true, timeText: true, deletedAt: true } }
+        operationSession: { select: { educationFormat: true, timeText: true, deletedAt: true, operationId: true } }
       },
       orderBy: [{ startDate: "desc" }, { id: "asc" }]
     });
