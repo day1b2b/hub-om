@@ -395,9 +395,9 @@ function EngagementPane({ coachId, engagements }: { coachId: string; engagements
                 </time>
                 <span className="coach-origin-engagement-course">
                   {engagement.linkedSession?.operationId ? (
-                    <Link className="course-link" href={`/operations/${engagement.linkedSession.operationId}`}>
-                      <strong>{cleanCourseName(engagement.courseName)}</strong>
-                    </Link>
+                    <a className="course-link" href={`/operations/${engagement.linkedSession.operationId}`} rel="noreferrer" target="_blank">
+                      <strong>{cleanCourseName(engagement.courseName)}</strong> ↗
+                    </a>
                   ) : (
                     <strong>{cleanCourseName(engagement.courseName)}</strong>
                   )}
