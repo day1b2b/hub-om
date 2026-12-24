@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 // open의 의존 repo들을 모두 모킹해 실제 Mongo 없이 돌린다. 모든 open은 호출마다 새 인스턴스를 돌려준다
 // (registerDataRepositoryScope가 인스턴스별로 스코프를 고정하기 때문).
 let engagementReady = true;
+let scheduleReady = true;
 
 mock.module("./mongoOperationStore", { namedExports: {
   MongoOperationStore: class { constructor(..._args: unknown[]) {} },
@@ -28,6 +29,14 @@ mock.module("./mongoInstructorEngagementRepository", { namedExports: {
     open: async () => {
       if (!engagementReady) throw new Error("INSTRUCTOR_READ_FAILED");
       return { live: true, listEngagements: async () => [{ id: "live", operationBacked: true }] };
+    }
+  }
+} });
+mock.module("./mongoCoachScheduleRepository", { namedExports: {
+  MongoCoachScheduleRepository: {
+    open: async () => {
+      if (!scheduleReady) throw new Error("COACH_SCHEDULE_OPEN_FAILED");
+      return { live: true, listReservedCoachIdsOn: async () => ["c1"] };
     }
   }
 } });
@@ -55,4 +64,20 @@ test("degrade 상태의 연속 요청에 CALENDAR_SCOPE_MISMATCH가 없다(매 �
   engagementReady = false;
   await openMongoCoachPublicRuntime(options);
   await assert.doesNotReject(openMongoCoachPublicRuntime(options));
+});
+
+test("예약 스토어 준비됨 → 코치 공개 스코프에 라이브 예약조회 주입", async () => {
+  scheduleReady = true;
+  const rt = await openMongoCoachPublicRuntime(options);
+  assert.equal((rt.repositories.coachSchedule as { live?: boolean }).live, true);
+  assert.deepEqual(await rt.repositories.coachSchedule.listReservedCoachIdsOn("2026-01-01"), ["c1"]);
+});
+
+test("예약 스토어 미준비(open 실패) → 빈 예약조회로 degrade, 다른 스코프 무영향", async () => {
+  scheduleReady = false;
+  const rt = await openMongoCoachPublicRuntime(options);
+  assert.equal((rt.repositories.coachSchedule as { live?: boolean }).live, undefined);
+  assert.deepEqual(await rt.repositories.coachSchedule.listReservedCoachIdsOn("2026-01-01"), []);
+  assert.ok(rt.repositories.coach);
+  assert.ok(rt.repositories.operations);
 });
