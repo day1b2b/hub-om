@@ -4,6 +4,7 @@ import { SalesRevenueSyncPanel } from "@/features/admin/SalesRevenueSyncPanel";
 import { requireAdminSession } from "@/lib/auth/requireAdminSession";
 import { getStoredTeamMemberRepository } from "@/lib/data/teamMemberRepositoryFactory";
 import { resolveTeamScope } from "@/lib/teamScope";
+import { runOverviewPagesRequest } from "@/lib/data/overviewPagesComposition";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,10 @@ interface AdminSyncPageProps {
 }
 
 export default async function AdminSyncPage({ searchParams }: AdminSyncPageProps) {
+  return runOverviewPagesRequest(() => renderAdminSyncPage({ searchParams }));
+}
+
+async function renderAdminSyncPage({ searchParams }: AdminSyncPageProps) {
   const session = await requireAdminSession();
   const teamMemberRepository = getStoredTeamMemberRepository();
   const [ownerRoster, params] = await Promise.all([
