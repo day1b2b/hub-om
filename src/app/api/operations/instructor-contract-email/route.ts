@@ -8,6 +8,7 @@ import { withActivity } from "@/lib/activity/request";
 import { NextResponse } from "next/server";
 import { requireWorkspaceSession } from "@/lib/auth/requireWorkspaceSession";
 import { listInstructorNotes, resolveNotionLinkTargets } from "@/lib/data/instructorWikiStore";
+import { runInstructorWikiRequest } from "@/lib/data/instructorWikiComposition";
 import { revealInstructorEmailForContractRequest } from "@/lib/data/piiReveal";
 import {
   findLastContractFee,
@@ -38,7 +39,9 @@ async function activityPOST(request: Request) {
 
   try {
     const [notes, records] = await Promise.all([
-      listInstructorNotes(),
+      // 노트/기본료 읽기만 강사위키 스코프(라이브 Mongo)로 감싼다. 라우트 전체를 감싸면 아래
+      // email reveal(getPrismaClient 직접경로)이 스코프 안에서 DEFAULT_DATABASE_ACCESS_BLOCKED로 막힌다.
+      runInstructorWikiRequest(() => listInstructorNotes()),
       // 시트를 못 읽어도 이메일은 돌려준다(직전 계약 참고값만 빠짐).
       readInstructorContractRecords().catch(() => [])
     ]);
